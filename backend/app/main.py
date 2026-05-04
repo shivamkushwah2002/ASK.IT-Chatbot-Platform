@@ -1,8 +1,4 @@
-"""Ask.it FastAPI Application
-
-Main application entry point. Initializes FastAPI app, configures middleware,
-and registers API route handlers.
-"""
+"""FastAPI application entry point — configures middleware and registers routers."""
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,10 +21,5 @@ app.include_router(chat.router, prefix="/chat", tags=["Chat"])
 
 @app.get("/")
 def root():
-    """
-    Health check endpoint.
-    
-    Returns:
-        Status message confirming API is running
-    """
+    """Health check."""
     return {"Message": "API running"}

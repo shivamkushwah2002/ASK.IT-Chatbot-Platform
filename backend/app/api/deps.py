@@ -1,8 +1,4 @@
-"""Dependency Injection Module
-
-Provides reusable dependencies for route handlers, particularly for authentication
-and current user retrieval from JWT tokens.
-"""
+"""Shared FastAPI dependencies for route handlers."""
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
@@ -14,25 +10,16 @@ from app.db.session import get_db
 from app.db.models.user import User
 from app.core.config import settings
 
-# OAuth2 scheme for automatic swagger documentation and token extraction
+# Enables token extraction from Authorization header and populates Swagger UI auth.
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
     """
-    Validate JWT token and return authenticated user.
-    
-    Used as a dependency in protected endpoints to ensure user authentication.
-    
-    Args:
-        token: JWT from Authorization header (auto-extracted by OAuth2PasswordBearer)
-        db: Database session for user lookup
-    
-    Returns:
-        User object from database if token is valid
-    
+    Decode JWT token and return the corresponding database user.
+
     Raises:
-        HTTPException 401: Invalid, expired, or malformed token
-        HTTPException 404: User not found in database
+        HTTPException 401: Invalid or expired token.
+        HTTPException 404: Token valid but user no longer exists.
     """
     try:
         payload = jwt.decode(

@@ -1,13 +1,5 @@
-"""Embedding Generation Service
+"""Vector embedding service (sentence-transformers + FAISS). Not yet implemented."""
 
-Generates vector embeddings from text chunks for semantic search.
-Stores embeddings in FAISS database for fast retrieval.
-
-Dependencies: sentence-transformers, torch, numpy (to be installed)
-"""
-
-# Implementation pending
-# Class to implement: EmbeddingService
-#   - __init__(model_name): Initialize embedding model
-#   - generate_embeddings(texts): Generate embeddings for text chunks
-#   - Returns: Numpy array of embeddings (shape: n_chunks x embedding_dim)
+# TODO: Implement EmbeddingService
+#   __init__(model_name): load sentence-transformer model
+#   generate_embeddings(texts) -> np.ndarray: embed chunks (shape: n_chunks x embedding_dim)

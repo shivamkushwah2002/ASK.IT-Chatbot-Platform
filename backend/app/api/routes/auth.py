@@ -1,8 +1,4 @@
-"""Authentication Routes Module
-
-Handles user authentication operations including signup and login.
-Uses JWT tokens for session management and bcrypt for password security.
-"""
+"""User authentication routes — signup and login."""
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -18,12 +14,7 @@ router = APIRouter()
 
 @router.post("/signup", response_model=Token)
 def signup(user: UserCreate, db: Session = Depends(get_db)):
-    """
-    Register new user account.
-    
-    Raises:
-        HTTPException 400: Email already registered
-    """
+    """Register a new user. Raises 400 if the email is already taken."""
     existing_user = db.query(User).filter(User.email == user.email).first() #type:ignore
 
     if existing_user:
@@ -46,15 +37,10 @@ def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db)
 ):
-    """
-    Authenticate user with email and password.
-    
-    Raises:
-        HTTPException 401: Invalid credentials
-    """
+    """Authenticate user credentials. Raises 401 on invalid email or password."""
     db_user = db.query(User).filter(User.email == form_data.username).first()
 
-    # Constant-time comparison prevents timing attacks revealing user existence
+    # Constant-time comparison prevents timing-based user enumeration.
     if not db_user or not verify_password(form_data.password, db_user.hashed_password): #type:ignore
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 

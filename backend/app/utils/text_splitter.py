@@ -1,8 +1,4 @@
-"""Text Chunking Module
-
-Splits documents into overlapping chunks using LangChain's RecursiveCharacterTextSplitter.
-Enables semantic search by creating fixed-size text segments with overlap.
-"""
+"""Document chunking via LangChain's RecursiveCharacterTextSplitter. Not yet implemented."""
 
 # Implementation pending
 # Functions to implement:

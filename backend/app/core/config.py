@@ -1,24 +1,10 @@
-"""Application Configuration Module
-
-Manages environment variables and application settings.
-Loads configuration from .env file and provides type-safe access.
-"""
+"""Application settings loaded from environment variables."""
 
 from pydantic import Field
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
-    """
-    Application configuration from environment variables.
-    
-    All settings are loaded from .env file using pydantic_settings.
-    
-    Attributes:
-        JWT_SECRET: Secret key for signing JWT tokens (must be strong)
-        JWT_ALGORITHM: JWT encoding algorithm (default: HS256)
-        ACCESS_TOKEN_EXPIRE_MINUTES: JWT token expiration time
-        DATABASE_URL: PostgreSQL connection string
-    """
+    """Pydantic-settings model sourced from the .env file."""
     JWT_SECRET: str
     JWT_ALGORITHM: str
     ACCESS_TOKEN_EXPIRE_MINUTES: int
