@@ -1,0 +1,44 @@
+.session-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  animation: slideInLeft var(--transition-base) ease;
+}
+
+.session-item:hover {
+  background: var(--glass-bg-hover);
+  color: var(--text-primary);
+}
+
+.session-item.active {
+  background: var(--primary-light);
+  color: var(--accent);
+}
+
+.session-item.active .session-icon { color: var(--accent); }
+
+.session-icon {
+  color: var(--text-muted);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.session-title {
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  transition: color var(--transition-fast);
+}
+
+.session-item:hover .session-title,
+.session-item.active .session-title {
+  color: var(--text-primary);
+}

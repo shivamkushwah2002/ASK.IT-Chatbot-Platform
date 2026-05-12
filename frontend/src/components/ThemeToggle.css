@@ -1,0 +1,101 @@
+/* ── ICON BUTTON (Navbar) ──────────────────────────── */
+.theme-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--transition-base);
+  position: relative;
+  overflow: hidden;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.theme-icon-btn:hover {
+  background: var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+  color: var(--text-primary);
+  transform: scale(1.05);
+  box-shadow: 0 0 12px var(--primary-glow);
+}
+
+/* Icon swap container */
+.theme-icon-wrap {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.theme-icon {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.3s ease, transform 0.4s ease;
+}
+
+/* Dark mode: show moon, hide sun */
+.show-moon .theme-sun  { opacity: 0; transform: rotate(90deg) scale(0.5); }
+.show-moon .theme-moon { opacity: 1; transform: rotate(0deg) scale(1); }
+
+/* Light mode: show sun, hide moon */
+.show-sun .theme-moon { opacity: 0; transform: rotate(-90deg) scale(0.5); }
+.show-sun .theme-sun  { opacity: 1; transform: rotate(0deg) scale(1); }
+
+/* ── PILL BUTTON (Sidebar) ─────────────────────────── */
+.theme-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 6px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all var(--transition-base);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.theme-pill:hover {
+  background: var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+  color: var(--text-primary);
+}
+
+.theme-pill-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-base);
+}
+
+.theme-pill-thumb.dark {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.theme-pill-thumb.light {
+  background: rgba(245, 158, 11, 0.15);
+  color: var(--warning);
+}
+
+.theme-pill-label {
+  font-size: 12px;
+  font-weight: 600;
+  transition: color var(--transition-fast);
+}
