@@ -6,3 +6,10 @@ pyjwt
 passlib[bcrypt]
 python-multipart
 pydantic
+langchain
+langchain-community
+langchain-text-splitters
+sentence-transformers
+faiss-cpu
+pypdf
+ollama

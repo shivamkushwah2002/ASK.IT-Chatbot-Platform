@@ -1,6 +1,17 @@
-"""Document chunking via LangChain's RecursiveCharacterTextSplitter. Not yet implemented."""
+"""Document chunking via LangChain's RecursiveCharacterTextSplitter."""
 
-# Implementation pending
-# Functions to implement:
-#   - split_text(text, chunk_size, overlap): Split into chunks
-#   - Returns: List of text chunks with source metadata
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+def split_documents(documents):
+    """
+    Splits documents into chunks for embeddings
+    """
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=500,
+        chunk_overlap=50
+    )
+
+    chunks = splitter.split_documents(documents)
+
+    return chunks 
+

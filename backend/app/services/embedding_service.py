@@ -1,5 +1,13 @@
-"""Vector embedding service (sentence-transformers + FAISS). Not yet implemented."""
+"""Vector embedding service (sentence-transformers + FAISS)."""
 
-# TODO: Implement EmbeddingService
-#   __init__(model_name): load sentence-transformer model
-#   generate_embeddings(texts) -> np.ndarray: embed chunks (shape: n_chunks x embedding_dim)
+from langchain_community.embeddings import HuggingFaceBgeEmbeddings
+
+def get_embedding_model():
+    """
+    Returns embedding model
+    """
+    embedding_model = HuggingFaceBgeEmbeddings(
+        model_name="sentence-transformers/all-MiniLM-L6-v2"
+    )
+
+    return embedding_model

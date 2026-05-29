@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 # testing widget
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routes import auth, upload, chat
+from app.api.routes import auth, upload, chat, chatbot
 
 app = FastAPI(title="AI Chatbot Saas")
 
@@ -31,6 +31,7 @@ app.mount(
 app.include_router(auth.router, prefix="/auth", tags=["Auth"])
 app.include_router(upload.router, prefix="/upload", tags=["Upload"])
 app.include_router(chat.router, prefix="/chat", tags=["Chat"])
+app.include_router(chatbot.router, prefix="/chatbot", tags=["Chatbot"])
 
 @app.get("/")
 def root():
