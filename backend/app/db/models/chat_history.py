@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, Text, ForeignKey, DateTime
+from sqlalchemy import Column, Integer, Text, ForeignKey, DateTime, Boolean, String
 from datetime import datetime, timezone
 
 from app.db.base import Base
@@ -10,12 +10,17 @@ class ChatHistory(Base):
     
     chatbot_id = Column(
         Integer,
-        ForeignKey("chatbots.id")
+        ForeignKey("chatbots.id"),
+        nullable=False
     )
+    # Visitor Session Identifier
+    session_id = Column(String, nullable=True)
+
+    user_query = Column(Text, nullable=False)
     
-    question = Column(Text, nullable=False)
-    
-    answer = Column(Text, nullable=False)
+    ai_response = Column(Text, nullable=False)
+
+    resolved = Column(Boolean, default=False)
     
     created_at = Column(
         DateTime,

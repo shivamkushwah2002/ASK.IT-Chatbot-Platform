@@ -2,6 +2,7 @@ from sqlalchemy.orm import Session
 
 from app.services.vector_store_service import load_vector_store
 from app.services.llm_service import get_llm
+from app.db.models.chat_analytics import ChatAnalytics
 
 from app.db.models.chat_history import ChatHistory
 
@@ -55,12 +56,23 @@ Answer:
     # Generate answer
     response = llm.invoke(prompt)
 
+    analytics = ChatAnalytics(
+        chatbot_id=chatbot_id,
+        user_query_summary = question[:120],
+        bot_response_summary=response.content[:250],
+        resolved=(
+            "coult not find relevant information"
+            not in response.content.lower() # type:ignore
+        )
+    )
+
     # Save chat history
     chat = ChatHistory(
         chatbot_id=chatbot_id,
-        question=question,
-        answer=response.content
+        user_query=question,
+        ai_response=response.content
     )
+    db.add(analytics)
 
     db.add(chat)
     db.commit()

@@ -1,8 +1,8 @@
-"""initial schema
+"""add session id to chat history
 
-Revision ID: 6bbc113674e9
+Revision ID: 185bba45dcaa
 Revises: 
-Create Date: 2026-05-27 12:41:26.282192
+Create Date: 2026-05-29 11:02:47.826685
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision: str = '6bbc113674e9'
+revision: str = '185bba45dcaa'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -42,9 +42,11 @@ def upgrade() -> None:
     op.create_index(op.f('ix_chatbots_id'), 'chatbots', ['id'], unique=False)
     op.create_table('chat_history',
     sa.Column('id', sa.Integer(), nullable=False),
-    sa.Column('chatbot_id', sa.Integer(), nullable=True),
-    sa.Column('question', sa.Text(), nullable=False),
-    sa.Column('answer', sa.Text(), nullable=False),
+    sa.Column('chatbot_id', sa.Integer(), nullable=False),
+    sa.Column('session_id', sa.String(), nullable=True),
+    sa.Column('user_query', sa.Text(), nullable=False),
+    sa.Column('ai_response', sa.Text(), nullable=False),
+    sa.Column('resolved', sa.Boolean(), nullable=True),
     sa.Column('created_at', sa.DateTime(), nullable=True),
     sa.ForeignKeyConstraint(['chatbot_id'], ['chatbots.id'], ),
     sa.PrimaryKeyConstraint('id')
