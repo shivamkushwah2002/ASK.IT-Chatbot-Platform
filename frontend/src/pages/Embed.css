@@ -1,13 +1,19 @@
 .embed-page {
-  overflow-y: auto;
+  overflow: hidden;         /* page itself never scrolls */
   padding: 24px;
+  height: 100%;             /* fill the main-content panel */
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
 }
 
 .embed-layout {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 24px;
-  height: 100%;
+  flex: 1;                  /* fill remaining height inside embed-page */
+  min-height: 0;            /* allow flex child to shrink below content size */
+  overflow: hidden;
 }
 
 /* Config */
@@ -15,6 +21,9 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+  overflow-y: auto;         /* only this column scrolls */
+  padding-right: 4px;       /* space for scrollbar */
+  min-height: 0;
 }
 
 .embed-config-header { margin-bottom: 4px; }
@@ -162,8 +171,10 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-height: 0;            /* allow grid cell to respect parent height */
   position: sticky;
   top: 0;
+  height: 100%;
 }
 
 .preview-label {
@@ -175,8 +186,8 @@
 }
 
 .preview-frame {
-  flex: 1;
-  min-height: 500px;
+  flex: 1;                  /* fill all remaining height in embed-preview */
+  min-height: 0;            /* allow shrinking */
   position: relative;
   overflow: hidden;
 }
@@ -352,5 +363,10 @@
 }
 
 @media (max-width: 900px) {
-  .embed-layout { grid-template-columns: 1fr; }
+  .embed-layout {
+    grid-template-columns: 1fr;
+    overflow-y: auto;       /* stack vertically on small screens, allow scroll */
+  }
+  .embed-config { overflow-y: unset; }
+  .embed-preview { height: 420px; min-height: 420px; }
 }

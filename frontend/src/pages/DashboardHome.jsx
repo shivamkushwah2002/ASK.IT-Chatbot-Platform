@@ -1,7 +1,9 @@
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useChat } from '../context/ChatContext';
 import { useChatbots } from '../context/ChatbotContext';
+import { apiGetDocuments, apiGetAnalytics } from '../api/client';
 import './DashboardHome.css';
 
 const QUICK_ACTIONS = [
@@ -49,16 +51,29 @@ const QUICK_ACTIONS = [
 ];
 
 export default function DashboardHome({ onStartChat, onOpenCreateBot }) {
-  const { userEmail } = useAuth();
-  const { sessions, startNewChat } = useChat();
-  const { chatbots, setActiveBotId } = useChatbots();
+  const { token, userEmail } = useAuth();
+  const { history } = useChat();
+  const { chatbot, chatbots, activeBotId, setActiveBotId, deleteChatbot } = useChatbots();
   const navigate = useNavigate();
+
+  const [docCount, setDocCount] = useState(0);
+  const [resolvedCount, setResolvedCount] = useState(0);
+  const [deletingBotId, setDeletingBotId] = useState(null);
+
+  // Fetch document count + analytics when chatbot is available
+  useEffect(() => {
+    if (!token || !chatbot?.id) return;
+    apiGetDocuments(token, chatbot.id).then(docs => setDocCount(docs.length)).catch(() => {});
+    apiGetAnalytics(token, chatbot.id).then(analytics => {
+      setResolvedCount(analytics.filter(a => a.resolved).length);
+    }).catch(() => {});
+  }, [token, chatbot]);
 
   const firstName = userEmail ? userEmail.split('@')[0] : 'there';
   const displayName = firstName.charAt(0).toUpperCase() + firstName.slice(1);
 
-  const totalSessions = chatbots.length;
-  const totalMessages = sessions.reduce((acc, s) => acc + (s.message_count || 0), 0);
+  const totalBots = chatbots.length;
+  const totalQueries = history.length;
 
   const handleAction = (action) => {
     if (action.href) {
@@ -66,7 +81,6 @@ export default function DashboardHome({ onStartChat, onOpenCreateBot }) {
     } else if (action.actionType === 'create-bot') {
       if (onOpenCreateBot) onOpenCreateBot();
     } else if (action.tab === 'chat') {
-      startNewChat();
       onStartChat();
     } else {
       navigate(`/dashboard?tab=${action.tab}`);
@@ -90,16 +104,30 @@ export default function DashboardHome({ onStartChat, onOpenCreateBot }) {
             Your AI is ready. Upload documents and start asking questions — no setup required.
           </p>
           <div className="dh-banner-actions">
-            <button
-              className="btn dh-banner-btn"
-              onClick={() => { if (onOpenCreateBot) onOpenCreateBot(); }}
-              id="home-create-bot-btn"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <path d="M12 5v14M5 12h14"/>
-              </svg>
-              Create Bot
-            </button>
+            {chatbot ? (
+              <button
+                className="btn dh-banner-btn"
+                onClick={() => { if (onOpenCreateBot) onOpenCreateBot(chatbot); }}
+                id="home-edit-bot-btn"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                  <path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                </svg>
+                Edit Bot Settings
+              </button>
+            ) : (
+              <button
+                className="btn dh-banner-btn"
+                onClick={() => { if (onOpenCreateBot) onOpenCreateBot(); }}
+                id="home-create-bot-btn"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <path d="M12 5v14M5 12h14"/>
+                </svg>
+                Create Bot
+              </button>
+            )}
             <Link to="/dashboard?tab=upload" className="btn dh-banner-btn-ghost">
               Upload PDFs
             </Link>
@@ -142,7 +170,7 @@ export default function DashboardHome({ onStartChat, onOpenCreateBot }) {
           </div>
           <div className="dh-stat-body">
             <span className="dh-stat-label">Chatbots Created</span>
-            <span className="dh-stat-value">{totalSessions}</span>
+            <span className="dh-stat-value">{totalBots}</span>
             <span className="dh-stat-sub">All time</span>
           </div>
         </div>
@@ -157,21 +185,22 @@ export default function DashboardHome({ onStartChat, onOpenCreateBot }) {
           </div>
           <div className="dh-stat-body">
             <span className="dh-stat-label">Queries Answered</span>
-            <span className="dh-stat-value">{totalMessages > 0 ? totalMessages : '—'}</span>
-            <span className="dh-stat-sub">Across all sessions</span>
+            <span className="dh-stat-value">{totalQueries > 0 ? totalQueries : '—'}</span>
+            <span className="dh-stat-sub">From chat history</span>
           </div>
         </div>
 
-        <div className="dh-stat-card" id="stat-uptime">
+        <div className="dh-stat-card" id="stat-docs">
           <div className="dh-stat-icon dh-icon-success">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
             </svg>
           </div>
           <div className="dh-stat-body">
-            <span className="dh-stat-label">Uptime</span>
-            <span className="dh-stat-value dh-uptime">99.9%</span>
-            <span className="dh-stat-sub">Last 30 days</span>
+            <span className="dh-stat-label">Documents Indexed</span>
+            <span className="dh-stat-value">{docCount > 0 ? docCount : '—'}</span>
+            <span className="dh-stat-sub">In knowledge base</span>
           </div>
         </div>
       </div>
@@ -230,6 +259,64 @@ export default function DashboardHome({ onStartChat, onOpenCreateBot }) {
               const timeAgo = bot.created_at
                 ? formatTimeAgo(bot.created_at)
                 : 'Recently';
+
+              if (deletingBotId === bot.id) {
+                return (
+                  <div
+                    key={bot.id}
+                    className="dh-session-card dh-card-deleting"
+                    id={`home-session-${bot.id}`}
+                    onClick={(e) => e.stopPropagation()}
+                    style={{
+                      borderColor: 'rgba(239, 68, 68, 0.4)',
+                      background: 'rgba(239, 68, 68, 0.04)',
+                      boxShadow: '0 4px 20px rgba(239, 68, 68, 0.05)',
+                      cursor: 'default'
+                    }}
+                  >
+                    <div className="dh-session-icon" style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444' }}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                        <line x1="12" y1="9" x2="12" y2="13"/>
+                        <line x1="12" y1="17" x2="12.01" y2="17"/>
+                      </svg>
+                    </div>
+                    <div className="dh-session-info" style={{ marginRight: '8px' }}>
+                      <span className="dh-session-title" style={{ color: '#ef4444' }}>Delete this chatbot?</span>
+                      <span className="dh-session-time" style={{ color: 'var(--text-secondary)' }}>Wipes all documents & history.</span>
+                    </div>
+                    <div className="dh-session-actions-confirm" style={{ display: 'flex', gap: '6px', alignSelf: 'center', marginLeft: 'auto' }}>
+                      <button
+                        className="btn btn-ghost btn-xs"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeletingBotId(null);
+                        }}
+                        style={{ padding: '4px 8px', fontSize: '11px', height: 'auto', minHeight: '0' }}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        className="btn btn-danger btn-xs"
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          try {
+                            await deleteChatbot(bot.id);
+                          } catch (err) {
+                            alert(err.message || 'Failed to delete chatbot.');
+                          } finally {
+                            setDeletingBotId(null);
+                          }
+                        }}
+                        style={{ padding: '4px 8px', fontSize: '11px', height: 'auto', minHeight: '0', background: '#ef4444', border: 'none', color: '#fff' }}
+                      >
+                        Confirm
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+
               return (
                 <div
                   key={bot.id}
@@ -237,12 +324,11 @@ export default function DashboardHome({ onStartChat, onOpenCreateBot }) {
                   id={`home-session-${bot.id}`}
                   onClick={() => {
                     setActiveBotId(bot.id);
-                    startNewChat();
                     onStartChat();
                   }}
                   role="button"
                   tabIndex={0}
-                  onKeyDown={(e) => e.key === 'Enter' && onStartChat(bot.id)}
+                  onKeyDown={(e) => e.key === 'Enter' && onStartChat()}
                 >
                   <div className="dh-session-icon" style={{ background: bot.avatarColor || 'var(--primary-light)', color: '#fff' }}>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -259,6 +345,34 @@ export default function DashboardHome({ onStartChat, onOpenCreateBot }) {
                       </span>
                       <span className="dh-session-time">{timeAgo}</span>
                     </div>
+                  </div>
+                  <div className="dh-session-actions">
+                    <button
+                      className="dh-action-btn dh-btn-edit"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenCreateBot(bot);
+                      }}
+                      title="Edit Chatbot"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                        <path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                      </svg>
+                    </button>
+                    <button
+                      className="dh-action-btn dh-btn-delete"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeletingBotId(bot.id);
+                      }}
+                      title="Delete Chatbot"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <polyline points="3 6 5 6 21 6"/>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                      </svg>
+                    </button>
                   </div>
                 </div>
               );

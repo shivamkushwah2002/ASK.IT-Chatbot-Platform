@@ -1,37 +1,46 @@
 import { useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { useChat } from '../context/ChatContext';
 import Sidebar from '../components/Sidebar';
 import ChatWindow from '../components/ChatWindow';
 import FileUpload from '../components/FileUpload';
 import DashboardHome from './DashboardHome';
+import ChatAnalysis from './ChatAnalysis';
 import CreateBotModal from '../components/CreateBotModal';
 import './Dashboard.css';
 
 export default function Dashboard() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { loadSession } = useChat();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [botToEdit, setBotToEdit] = useState(null);
 
-  // Derive current tab: no search → home, ?tab=chat → chat, ?tab=upload → upload
+  // Derive current tab: no search → home, ?tab=chat → chat, ?tab=upload → upload, ?tab=analytics → analytics
   const tab = searchParams.get('tab') || 'home';
 
-  // Called from DashboardHome to switch to chat (and optionally load a session)
-  const handleStartChat = (sessionId = null) => {
-    if (sessionId) {
-      loadSession(sessionId);
-    }
+  const handleStartChat = () => {
     navigate('/dashboard?tab=chat');
+  };
+
+  const handleOpenCreateBot = (bot = null) => {
+    setBotToEdit(bot);
+    setIsModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setBotToEdit(null);
   };
 
   return (
     <div className="app-layout">
-      <Sidebar onOpenCreateBot={() => setIsModalOpen(true)} />
+      <Sidebar onOpenCreateBot={() => handleOpenCreateBot(null)} />
 
       <div className="main-content">
         {tab === 'home' && (
-          <DashboardHome onStartChat={handleStartChat} onOpenCreateBot={() => setIsModalOpen(true)} />
+          <DashboardHome
+            onStartChat={handleStartChat}
+            onOpenCreateBot={handleOpenCreateBot}
+          />
         )}
 
         {tab === 'chat' && (
@@ -54,9 +63,22 @@ export default function Dashboard() {
             </div>
           </div>
         )}
+
+        {tab === 'analytics' && (
+          <div className="dashboard-panel">
+            <div className="upload-panel" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+              <ChatAnalysis />
+            </div>
+          </div>
+        )}
       </div>
 
-      <CreateBotModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
+      <CreateBotModal
+        isOpen={isModalOpen}
+        onClose={handleCloseModal}
+        botToEdit={botToEdit}
+      />
     </div>
   );
 }
+

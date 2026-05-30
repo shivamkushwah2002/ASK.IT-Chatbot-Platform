@@ -1,78 +1,89 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useAuth } from './AuthContext';
+import { apiGetChatbot, apiCreateChatbot, apiUpdateChatbot, apiDeleteChatbot } from '../api/client';
 
 const ChatbotContext = createContext(null);
 
 export function ChatbotProvider({ children }) {
-  const { token, userEmail } = useAuth();
-  const [chatbots, setChatbots] = useState([]);
-  const [activeBotId, setActiveBotId] = useState(null);
+  const { token } = useAuth();
 
-  // Load from local storage on mount or user change
+  // The single chatbot for this user (backend MVP: one per user)
+  const [chatbot, setChatbot] = useState(null);
+  const [activeBotId, setActiveBotId] = useState(null);
+  const [loadingChatbot, setLoadingChatbot] = useState(false);
+  const [chatbotError, setChatbotError] = useState(null);
+
+  // Fetch the user's chatbot from the DB whenever token changes
+  const fetchChatbot = useCallback(async () => {
+    if (!token) return;
+    setLoadingChatbot(true);
+    setChatbotError(null);
+    try {
+      const data = await apiGetChatbot(token);
+      setChatbot(data);
+      if (data) setActiveBotId(data.id);
+    } catch (err) {
+      setChatbotError(err.message);
+    } finally {
+      setLoadingChatbot(false);
+    }
+  }, [token]);
+
   useEffect(() => {
-    if (userEmail) {
-      const storedBots = localStorage.getItem(`askit_bots_${userEmail}`);
-      if (storedBots) {
-        try {
-          const parsed = JSON.parse(storedBots);
-          setChatbots(parsed);
-          if (parsed.length > 0 && !activeBotId) {
-            setActiveBotId(parsed[0].id);
-          }
-        } catch (e) {
-          console.error("Failed to parse chatbots from localStorage", e);
-          setChatbots([]);
-        }
-      } else {
-        setChatbots([]);
-        setActiveBotId(null);
-      }
+    if (token) {
+      fetchChatbot();
     } else {
-      setChatbots([]);
+      setChatbot(null);
       setActiveBotId(null);
     }
-  }, [userEmail]); // activeBotId intentionally omitted from deps to avoid overrides
+  }, [token, fetchChatbot]);
 
-  // Save to local storage whenever chatbots change
-  useEffect(() => {
-    if (userEmail) {
-      localStorage.setItem(`askit_bots_${userEmail}`, JSON.stringify(chatbots));
-    }
-  }, [chatbots, userEmail]);
+  /**
+   * Create a new chatbot via the API.
+   * Backend is idempotent — returns existing one if already created.
+   */
+  const createChatbot = useCallback(async (name, description = '') => {
+    const data = await apiCreateChatbot(token, name, description);
+    setChatbot(data);
+    setActiveBotId(data.id);
+    return data;
+  }, [token]);
 
-  const createChatbot = useCallback((name, description) => {
-    const newBot = {
-      id: `bot_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      name,
-      description,
-      created_at: new Date().toISOString(),
-      avatarColor: `hsl(${Math.random() * 360}, 70%, 50%)`, // Random pleasant color
-    };
-    
-    setChatbots(prev => [newBot, ...prev]);
-    setActiveBotId(newBot.id); // auto-select the new bot
-    return newBot;
-  }, []);
+  /**
+   * Update an existing chatbot.
+   */
+  const updateChatbot = useCallback(async (id, name, description = '') => {
+    const data = await apiUpdateChatbot(token, id, name, description);
+    setChatbot(data);
+    return data;
+  }, [token]);
 
-  const deleteChatbot = useCallback((botId) => {
-    setChatbots(prev => {
-      const filtered = prev.filter(b => b.id !== botId);
-      // If we deleted the active bot, switch to another one if available
-      if (botId === activeBotId) {
-        setActiveBotId(filtered.length > 0 ? filtered[0].id : null);
-      }
-      return filtered;
-    });
-  }, [activeBotId]);
+  /**
+   * Delete an existing chatbot.
+   */
+  const deleteChatbot = useCallback(async (id) => {
+    await apiDeleteChatbot(token, id);
+    setChatbot(null);
+    setActiveBotId(null);
+  }, [token]);
+
+  // Expose chatbots as an array for components that iterate (e.g. FileUpload selector)
+  const chatbots = chatbot ? [chatbot] : [];
 
   return (
     <ChatbotContext.Provider value={{
+      chatbot,
       chatbots,
       activeBotId,
       setActiveBotId,
       createChatbot,
-      deleteChatbot
+      updateChatbot,
+      deleteChatbot,
+      fetchChatbot,
+      loadingChatbot,
+      chatbotError,
     }}>
+
       {children}
     </ChatbotContext.Provider>
   );

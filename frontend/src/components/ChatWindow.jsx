@@ -5,7 +5,7 @@ import ChatMessage from './ChatMessage';
 import './ChatWindow.css';
 
 export default function ChatWindow() {
-  const { messages, sending, sendMessage, startNewChat, currentSessionId } = useChat();
+  const { messages, sending, sendMessage, startNewChat } = useChat();
   const { chatbots, activeBotId } = useChatbots();
   const activeBot = chatbots.find(b => b.id === activeBotId);
   const [input, setInput] = useState('');
@@ -63,7 +63,17 @@ export default function ChatWindow() {
         )}
       </div>
 
-      {/* Messages */}
+      {/* Test Mode Banner */}
+      <div className="chat-test-banner" id="test-mode-banner">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2v-4M9 21H5a2 2 0 0 1-2-2v-4m0 0h18"/>
+        </svg>
+        <span>
+          <strong>Test Mode</strong> — conversations are not saved to history or analytics.
+          Deploy your widget for real end-user tracking.
+        </span>
+      </div>
+
       <div className="chat-messages">
         {isEmpty ? (
           <div className="chat-empty">

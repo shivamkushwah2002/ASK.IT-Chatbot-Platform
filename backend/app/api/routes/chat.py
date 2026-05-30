@@ -23,7 +23,9 @@ def chat(
     db: Session = Depends(get_db)
 ):
     """
-    Ask questions from uploaded PDFs
+    Dashboard test endpoint — runs the full RAG pipeline but does NOT
+    save anything to ChatHistory or ChatAnalytics.
+    Use POST /public/chat/{chatbot_id} for real end-user conversations.
     """
 
     # Verify chatbot ownership
@@ -44,9 +46,12 @@ def chat(
     response = ask_question(
         question=payload.question,
         chatbot_id=payload.chatbot_id,
-        db=db
+        db=db,
+        session_id=payload.session_id,
+        store=False  # test mode — no history or analytics stored
     )
 
+    response["mode"] = "test"
     return response
 
 

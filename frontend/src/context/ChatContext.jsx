@@ -1,92 +1,79 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import { apiGetSessions, apiGetMessages, apiSendMessage } from '../api/client';
+import { apiGetChatHistory, apiSendMessage } from '../api/client';
 import { useAuth } from './AuthContext';
+import { useChatbots } from './ChatbotContext';
 
 const ChatContext = createContext(null);
 
 export function ChatProvider({ children }) {
   const { token } = useAuth();
+  const { activeBotId } = useChatbots();
 
-  const [sessions, setSessions] = useState([]);
-  const [currentSessionId, setCurrentSessionId] = useState(null);
   const [messages, setMessages] = useState([]);
-  const [loadingSessions, setLoadingSessions] = useState(false);
-  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [history, setHistory] = useState([]); // raw ChatHistory records from backend
+  const [loadingHistory, setLoadingHistory] = useState(false);
   const [sending, setSending] = useState(false);
 
-  // Fetch all sessions on mount / token change
-  const fetchSessions = useCallback(async () => {
-    if (!token) return;
-    setLoadingSessions(true);
+  // Fetch chat history for the active chatbot
+  const fetchHistory = useCallback(async () => {
+    if (!token || !activeBotId) return;
+    setLoadingHistory(true);
     try {
-      const data = await apiGetSessions(token);
-      setSessions(data);
+      const data = await apiGetChatHistory(token, activeBotId);
+      setHistory(data);
     } catch (_) {
-      setSessions([]);
+      setHistory([]);
     } finally {
-      setLoadingSessions(false);
+      setLoadingHistory(false);
     }
-  }, [token]);
+  }, [token, activeBotId]);
 
+  // Re-fetch history whenever the active bot changes
   useEffect(() => {
-    if (token) fetchSessions();
-    else {
-      setSessions([]);
+    if (token && activeBotId) {
+      fetchHistory();
+    } else {
+      setHistory([]);
       setMessages([]);
-      setCurrentSessionId(null);
     }
-  }, [token, fetchSessions]);
+  }, [token, activeBotId, fetchHistory]);
 
-  // Load messages for a session
-  const loadSession = useCallback(async (sessionId) => {
-    setCurrentSessionId(sessionId);
-    setLoadingMessages(true);
+  // Reset messages when bot changes
+  useEffect(() => {
     setMessages([]);
-    try {
-      const data = await apiGetMessages(token, sessionId);
-      setMessages(data);
-    } catch (_) {
-      setMessages([]);
-    } finally {
-      setLoadingMessages(false);
-    }
-  }, [token]);
+  }, [activeBotId]);
 
-  // Start a fresh session (no server call needed — first message creates it)
   const startNewChat = useCallback(() => {
-    setCurrentSessionId(null);
     setMessages([]);
   }, []);
 
-  // Send a message
+  /**
+   * Send a message through the RAG pipeline.
+   * Requires an active chatbot selected.
+   */
   const sendMessage = useCallback(async (question) => {
-    if (!question.trim() || sending) return;
+    if (!question.trim() || sending || !activeBotId) return;
 
     const userMsg = { role: 'user', content: question, id: Date.now() };
     setMessages(prev => [...prev, userMsg]);
     setSending(true);
 
     try {
-      const data = await apiSendMessage(token, question, currentSessionId);
-      const sessionId = data.session_id || currentSessionId;
+      const data = await apiSendMessage(token, activeBotId, question);
 
       const botMsg = {
         role: 'assistant',
         content: data.answer || 'No response received.',
         id: Date.now() + 1,
+        sources: data.sources || [],
+        sourcesUsed: data.sources_used || 0,
+        isTest: data.mode === 'test',  // true when called from the dashboard
       };
 
       setMessages(prev => [...prev, botMsg]);
 
-      // Update or create session in sidebar
-      if (sessionId) {
-        setCurrentSessionId(sessionId);
-        setSessions(prev => {
-          const exists = prev.find(s => (s.id || s.session_id) === sessionId);
-          if (exists) return prev;
-          return [{ id: sessionId, session_id: sessionId, title: question.slice(0, 40) }, ...prev];
-        });
-      }
+      // Refresh history after a new message
+      fetchHistory();
     } catch (err) {
       const errMsg = {
         role: 'assistant',
@@ -98,13 +85,17 @@ export function ChatProvider({ children }) {
     } finally {
       setSending(false);
     }
-  }, [token, currentSessionId, sending]);
+  }, [token, activeBotId, sending, fetchHistory]);
 
   return (
     <ChatContext.Provider value={{
-      sessions, currentSessionId, messages,
-      loadingSessions, loadingMessages, sending,
-      fetchSessions, loadSession, startNewChat, sendMessage,
+      messages,
+      history,
+      loadingHistory,
+      sending,
+      fetchHistory,
+      startNewChat,
+      sendMessage,
     }}>
       {children}
     </ChatContext.Provider>

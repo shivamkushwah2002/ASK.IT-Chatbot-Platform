@@ -72,6 +72,38 @@
   letter-spacing: 0.05em;
 }
 
+/* Document List Header */
+.doc-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.doc-count-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  padding: 2px 10px;
+}
+
+/* Empty state */
+.doc-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 16px;
+  color: var(--text-muted);
+  font-size: 13px;
+  background: var(--glass-bg);
+  border: 1px dashed var(--glass-border);
+  border-radius: var(--radius-md);
+}
+
+/* File Item Base */
 .file-item {
   display: flex;
   align-items: center;
@@ -81,12 +113,33 @@
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-md);
   animation: slideUp 0.3s ease;
-  transition: border-color var(--transition-fast);
+  transition: border-color var(--transition-fast), opacity var(--transition-base);
 }
 
-.file-item.done { border-color: rgba(16, 185, 129, 0.2); }
+.file-item.done  { border-color: rgba(16, 185, 129, 0.2); }
 .file-item.error { border-color: rgba(239, 68, 68, 0.2); }
 
+.file-item:hover {
+  border-color: var(--glass-border-hover);
+}
+
+/* Deleting state */
+.file-item-deleting {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.doc-deleting-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+/* File icon / info */
 .file-icon {
   color: var(--primary);
   flex-shrink: 0;
@@ -130,4 +183,136 @@
 .file-remove:hover {
   color: var(--error);
   background: var(--error-bg);
+}
+
+/* ── Inline Rename ─────────────────────────────────── */
+.doc-rename-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.doc-rename-input {
+  background: var(--bg-secondary, #1e1e2e);
+  border: 1.5px solid var(--primary);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  font-size: 13px;
+  color: var(--text-primary);
+  width: 100%;
+  box-shadow: 0 0 0 3px var(--primary-light);
+  outline: none;
+  transition: border-color var(--transition-fast);
+}
+
+.doc-rename-input.doc-rename-error {
+  border-color: var(--error);
+  box-shadow: 0 0 0 3px var(--error-bg);
+}
+
+.doc-rename-err-msg {
+  font-size: 11px;
+  color: var(--error);
+}
+
+/* ── Document Action Buttons ──────────────────────── */
+.doc-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: 4px;
+}
+
+.doc-action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  transition: all var(--transition-fast);
+  cursor: pointer;
+}
+
+.doc-action-btn:hover {
+  background: var(--glass-bg-hover);
+  color: var(--text-primary);
+}
+
+.doc-action-rename:hover {
+  color: var(--primary);
+  background: var(--primary-light);
+}
+
+.doc-action-view:hover {
+  color: var(--accent, #8b5cf6);
+  background: var(--accent-soft, rgba(139,92,246,0.12));
+}
+
+.doc-action-delete:hover {
+  color: var(--error);
+  background: var(--error-bg);
+}
+
+.doc-action-save:hover {
+  color: var(--success);
+  background: var(--success-bg);
+}
+
+.doc-action-cancel:hover {
+  color: var(--text-primary);
+  background: var(--glass-bg-hover);
+}
+
+/* ── Delete Confirmation Row ──────────────────────── */
+.doc-confirm-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: rgba(245, 158, 11, 0.07);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  border-top: none;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  font-size: 12px;
+  color: var(--text-secondary);
+  animation: slideUp 0.2s ease;
+  margin-top: -8px;  /* sticks to the doc row above */
+}
+
+.doc-confirm-row strong { color: var(--text-primary); }
+
+.doc-confirm-btn {
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.doc-confirm-yes {
+  background: rgba(239, 68, 68, 0.12);
+  color: var(--error);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  margin-left: auto;
+}
+
+.doc-confirm-yes:hover {
+  background: rgba(239, 68, 68, 0.2);
+}
+
+.doc-confirm-no {
+  background: var(--glass-bg);
+  color: var(--text-secondary);
+  border: 1px solid var(--glass-border);
+}
+
+.doc-confirm-no:hover {
+  background: var(--glass-bg-hover);
+  color: var(--text-primary);
 }

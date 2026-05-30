@@ -89,6 +89,21 @@ export default function Sidebar({ onOpenCreateBot }) {
           Knowledge Base
         </Link>
 
+        {/* Chat Analysis */}
+        <Link
+          to="/dashboard?tab=analytics"
+          className={`sidebar-nav-item ${location.search.includes('tab=analytics') ? 'active' : ''}`}
+          id="nav-analytics"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <line x1="18" y1="20" x2="18" y2="10"/>
+            <line x1="12" y1="20" x2="12" y2="4"/>
+            <line x1="6" y1="20" x2="6" y2="14"/>
+            <line x1="2" y1="20" x2="22" y2="20"/>
+          </svg>
+          Chat Analysis
+        </Link>
+
         {/* Embed Widget */}
         <Link
           to="/embed"

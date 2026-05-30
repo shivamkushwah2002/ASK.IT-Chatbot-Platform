@@ -1,38 +1,51 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState } from 'react';
 import Sidebar from '../components/Sidebar';
+import LivePreview from '../components/LivePreview';
+import { useChatbots } from '../context/ChatbotContext';
 import './Embed.css';
 
 const POSITIONS = ['bottom-right', 'bottom-left', 'top-right', 'top-left'];
-const SNIPPET = (color, greeting, pos, size) => `
-<!--Start of widget script-->
+
+const SNIPPET = (color, greeting, pos, size, chatbotId) => `
+<!--Start of Ask.it widget-->
 <script>
   window.AskItConfig = {
     apiBaseUrl: "http://127.0.0.1:8000",
+    chatbotId: ${chatbotId},        // Required — identifies which chatbot to query
     primaryColor: "${color}",
     greeting: "${greeting}",
     position: "${pos}",
     buttonSize: ${size},
+    // Conversations via this widget are stored as real analytics.
+    // The widget calls POST /public/chat/{chatbotId} (no auth required).
   };
 </script>
 
 <script src="http://127.0.0.1:8000/static/widget.js"></script>
-<!--End of widget script-->
+<!--End of Ask.it widget-->
 `;
 
 export default function Embed() {
+  const { chatbot } = useChatbots();
+  const chatbotId = chatbot?.id ?? 'YOUR_CHATBOT_ID';
+
+  // Widget appearance
   const [color, setColor] = useState('#6366f1');
   const [greeting, setGreeting] = useState('Hi! How can I help you today?');
   const [position, setPosition] = useState('bottom-right');
   const [size, setSize] = useState(56);
+
+  // Snippet copy state
   const [copied, setCopied] = useState(false);
+
+  // Live preview state (lifted up from LivePreview since Embed owns the data)
   const [chatOpen, setChatOpen] = useState(false);
   const [previewMsg, setPreviewMsg] = useState('');
   const [previewMessages, setPreviewMessages] = useState([
     { role: 'assistant', text: greeting },
   ]);
-  const inputRef = useRef(null);
 
-  const snippet = SNIPPET(color, greeting, position, size);
+  const snippet = SNIPPET(color, greeting, position, size, chatbotId);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(snippet);
@@ -47,7 +60,7 @@ export default function Embed() {
 
   const handleSend = () => {
     if (!previewMsg.trim()) return;
-    setPreviewMessages(prev => [
+    setPreviewMessages((prev) => [
       ...prev,
       { role: 'user', text: previewMsg },
       { role: 'assistant', text: 'This is a preview — connect your knowledge base to get real answers! 🚀' },
@@ -55,26 +68,21 @@ export default function Embed() {
     setPreviewMsg('');
   };
 
-  const posStyle = {
-    'bottom-right': { bottom: 16, right: 16 },
-    'bottom-left': { bottom: 16, left: 16 },
-    'top-right': { top: 16, right: 16 },
-    'top-left': { top: 16, left: 16 },
-  }[position];
-
   return (
     <div className="app-layout">
       <Sidebar />
 
       <div className="main-content embed-page">
         <div className="embed-layout">
-          {/* Left: Config */}
+
+          {/* ── Left: Config tools (this column scrolls) ── */}
           <div className="embed-config">
             <div className="embed-config-header">
               <h2 className="panel-title">Embed Widget</h2>
               <p className="panel-desc">Customize and embed your chatbot on any website.</p>
             </div>
 
+            {/* Appearance */}
             <div className="config-section glass">
               <h3 className="config-section-title">Appearance</h3>
 
@@ -90,7 +98,7 @@ export default function Embed() {
                   />
                   <span className="color-value">{color}</span>
                   <div className="color-swatches">
-                    {['#6366f1', '#8b5cf6', '#ec4899', '#06b6d4', '#10b981', '#f59e0b'].map(c => (
+                    {['#6366f1', '#8b5cf6', '#ec4899', '#06b6d4', '#10b981', '#f59e0b'].map((c) => (
                       <button
                         key={c}
                         className={`swatch ${color === c ? 'active' : ''}`}
@@ -118,7 +126,7 @@ export default function Embed() {
               <div className="form-group">
                 <label className="form-label">Position</label>
                 <div className="position-grid">
-                  {POSITIONS.map(p => (
+                  {POSITIONS.map((p) => (
                     <button
                       key={p}
                       className={`position-btn ${position === p ? 'active' : ''}`}
@@ -156,76 +164,24 @@ export default function Embed() {
                 </button>
               </div>
               <pre className="code-block">{snippet}</pre>
-              <p className="snippet-hint">Paste this before the closing &lt;/body&gt; tag of your website.</p>
+              <p className="snippet-hint">
+                Paste this before the closing &lt;/body&gt; tag of your website.
+              </p>
             </div>
           </div>
 
-          {/* Right: Live Preview */}
-          <div className="embed-preview">
-            <div className="preview-label">Live Preview</div>
-            <div className="preview-frame glass">
-              {/* Floating button + chat */}
-              <div style={{ position: 'absolute', ...posStyle }}>
-                {chatOpen && (
-                  <div className="widget-chat" style={{ borderColor: `${color}33` }}>
-                    <div className="widget-header" style={{ background: color }}>
-                      <span>Ask.it</span>
-                      <button onClick={() => setChatOpen(false)} style={{ background: 'none', color: '#fff', fontSize: 16 }}>×</button>
-                    </div>
-                    <div className="widget-messages">
-                      {previewMessages.map((m, i) => (
-                        <div key={i} className={`widget-msg ${m.role}`}>
-                          <div
-                            className="widget-bubble"
-                            style={m.role === 'assistant' ? {} : { background: color }}
-                          >
-                            {m.text}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="widget-input-row">
-                      <input
-                        ref={inputRef}
-                        type="text"
-                        className="widget-input"
-                        placeholder="Type a message…"
-                        value={previewMsg}
-                        onChange={(e) => setPreviewMsg(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-                      />
-                      <button className="widget-send" style={{ background: color }} onClick={handleSend}>
-                        ➤
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                <button
-                  className="widget-fab"
-                  style={{ width: size, height: size, background: color, boxShadow: `0 0 20px ${color}55` }}
-                  onClick={() => setChatOpen(o => !o)}
-                  id="widget-fab"
-                >
-                  {chatOpen ? '✕' : '💬'}
-                </button>
-              </div>
-
-              {/* Website mockup bg */}
-              <div className="preview-mockup">
-                <div className="mockup-bar">
-                  <div className="mockup-dots"><span /><span /><span /></div>
-                  <div className="mockup-url">mywebsite.com</div>
-                </div>
-                <div className="mockup-body">
-                  <div className="mockup-line" style={{ width: '70%' }} />
-                  <div className="mockup-line" style={{ width: '50%' }} />
-                  <div className="mockup-line" style={{ width: '80%' }} />
-                  <div className="mockup-block" />
-                </div>
-              </div>
-            </div>
-          </div>
+          {/* ── Right: Live Preview (fixed, never scrolls) ── */}
+          <LivePreview
+            color={color}
+            position={position}
+            size={size}
+            chatOpen={chatOpen}
+            setChatOpen={setChatOpen}
+            previewMessages={previewMessages}
+            previewMsg={previewMsg}
+            setPreviewMsg={setPreviewMsg}
+            onSend={handleSend}
+          />
         </div>
       </div>
     </div>

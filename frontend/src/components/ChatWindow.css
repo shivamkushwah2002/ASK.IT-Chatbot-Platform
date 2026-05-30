@@ -36,6 +36,29 @@
   color: var(--text-secondary);
 }
 
+/* Test Mode Banner */
+.chat-test-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 20px;
+  background: rgba(245, 158, 11, 0.08);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.2);
+  font-size: 12px;
+  color: #b45309;
+  flex-shrink: 0;
+}
+
+.chat-test-banner svg {
+  flex-shrink: 0;
+  color: #f59e0b;
+}
+
+[data-theme="dark"] .chat-test-banner {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.1);
+}
+
 /* Messages */
 .chat-messages {
   flex: 1;
