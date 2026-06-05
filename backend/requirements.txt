@@ -19,3 +19,4 @@ ollama
 beautifulsoup4
 docx2txt
 requests
+alembic
