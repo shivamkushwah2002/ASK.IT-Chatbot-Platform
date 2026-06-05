@@ -36,9 +36,7 @@ export default function Login() {
   };
 
   return (
-    <div className="auth-page bg-grid">
-      <div className="auth-orb auth-orb-1" />
-      <div className="auth-orb auth-orb-2" />
+    <div className="auth-page">
 
       <div className="auth-card glass animate-slide-up">
         {/* Logo */}

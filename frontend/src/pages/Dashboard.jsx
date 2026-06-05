@@ -66,9 +66,7 @@ export default function Dashboard() {
 
         {tab === 'analytics' && (
           <div className="dashboard-panel">
-            <div className="upload-panel" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-              <ChatAnalysis />
-            </div>
+            <ChatAnalysis />
           </div>
         )}
       </div>

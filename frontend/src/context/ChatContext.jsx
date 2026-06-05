@@ -7,7 +7,7 @@ const ChatContext = createContext(null);
 
 export function ChatProvider({ children }) {
   const { token } = useAuth();
-  const { activeBotId } = useChatbots();
+  const { chatbots, activeBotId } = useChatbots();
 
   const [messages, setMessages] = useState([]);
   const [history, setHistory] = useState([]); // raw ChatHistory records from backend
@@ -47,45 +47,76 @@ export function ChatProvider({ children }) {
     setMessages([]);
   }, []);
 
-  /**
-   * Send a message through the RAG pipeline.
-   * Requires an active chatbot selected.
-   */
   const sendMessage = useCallback(async (question) => {
     if (!question.trim() || sending || !activeBotId) return;
 
+    const currentBot = chatbots.find(b => b.id === activeBotId);
+
     const userMsg = { role: 'user', content: question, id: Date.now() };
-    setMessages(prev => [...prev, userMsg]);
+    const botMsgId = Date.now() + 1;
+    const botMsg = {
+      role: 'assistant',
+      content: '',
+      id: botMsgId,
+      sources: [],
+      sourcesUsed: 0,
+      isTest: true,
+    };
+
+    setMessages(prev => [...prev, userMsg, botMsg]);
     setSending(true);
 
     try {
-      const data = await apiSendMessage(token, activeBotId, question);
-
-      const botMsg = {
-        role: 'assistant',
-        content: data.answer || 'No response received.',
-        id: Date.now() + 1,
-        sources: data.sources || [],
-        sourcesUsed: data.sources_used || 0,
-        isTest: data.mode === 'test',  // true when called from the dashboard
-      };
-
-      setMessages(prev => [...prev, botMsg]);
-
-      // Refresh history after a new message
-      fetchHistory();
+      await apiSendMessage(
+        token,
+        activeBotId,
+        question,
+        (tokenChunk) => {
+          // Append incoming token chunk to bot message
+          setMessages(prev =>
+            prev.map(msg =>
+              msg.id === botMsgId
+                ? { ...msg, content: msg.content + tokenChunk }
+                : msg
+            )
+          );
+        },
+        (finalPayload) => {
+          // Finalize content and load citations
+          setMessages(prev =>
+            prev.map(msg =>
+              msg.id === botMsgId
+                ? {
+                    ...msg,
+                    content: finalPayload.answer,
+                    sources: finalPayload.sources || [],
+                    sourcesUsed: finalPayload.sources_used || 0,
+                  }
+                : msg
+            )
+          );
+          // Refresh history after a new message
+          fetchHistory();
+        },
+        null,
+        currentBot?.system_prompt || '',
+        currentBot?.temperature ?? 0.3
+      );
     } catch (err) {
-      const errMsg = {
-        role: 'assistant',
-        content: `⚠️ ${err.message}`,
-        id: Date.now() + 1,
-        isError: true,
-      };
-      setMessages(prev => [...prev, errMsg]);
+      // Remove bot message and show error instead
+      setMessages(prev => [
+        ...prev.filter(m => m.id !== botMsgId),
+        {
+          role: 'assistant',
+          content: `⚠️ ${err.message}`,
+          id: Date.now() + 2,
+          isError: true,
+        }
+      ]);
     } finally {
       setSending(false);
     }
-  }, [token, activeBotId, sending, fetchHistory]);
+  }, [token, activeBotId, sending, fetchHistory, chatbots]);
 
   return (
     <ChatContext.Provider value={{

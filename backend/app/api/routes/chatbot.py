@@ -45,7 +45,10 @@ def create_chatbot(
     chatbot = Chatbot(
         user_id=user.id,
         name=payload.name,
-        description=payload.description
+        description=payload.description,
+        domain=payload.domain,
+        system_prompt=payload.system_prompt,
+        temperature=payload.temperature
     )
 
     db.add(chatbot)
@@ -79,6 +82,12 @@ def update_chatbot(
         chatbot.name = payload.name
     if payload.description is not None:
         chatbot.description = payload.description
+    if payload.domain is not None:
+        chatbot.domain = payload.domain
+    if payload.system_prompt is not None:
+        chatbot.system_prompt = payload.system_prompt
+    if payload.temperature is not None:
+        chatbot.temperature = payload.temperature
 
     db.commit()
     db.refresh(chatbot)

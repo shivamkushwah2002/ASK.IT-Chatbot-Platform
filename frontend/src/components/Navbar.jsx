@@ -23,21 +23,16 @@ export default function Navbar() {
         <Link to="/" className="navbar-logo">
           <div className="sidebar-logo-icon">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2L2 7l10 5 10-5-10-5z" fill="url(#grad)"/>
-              <path d="M2 17l10 5 10-5" stroke="url(#grad)" strokeWidth="2" fill="none"/>
-              <path d="M2 12l10 5 10-5" stroke="url(#grad)" strokeWidth="2" fill="none"/>
-              <defs>
-                <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#e6e7f2"/>
-                  <stop offset="100%" stopColor="#eae9ec"/>
-                </linearGradient>
-              </defs>
+              <path d="M12 2L2 7l10 5 10-5-10-5z" fill="white"/>
+              <path d="M2 17l10 5 10-5" stroke="white" strokeWidth="2" fill="none"/>
+              <path d="M2 12l10 5 10-5" stroke="white" strokeWidth="2" fill="none"/>
             </svg>
           </div>
           <span className="navbar-brand">Ask.it</span>
         </Link>
 
         <div className="navbar-links">
+          <a href="#how-it-works" className="navbar-how-link">How it works</a>
           <ThemeToggle variant="icon" />
           {token ? (
             <>

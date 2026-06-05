@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import (
@@ -8,7 +9,7 @@ from app.api.deps import (
 
 from app.schemas.chat import ChatRequest
 
-from app.services.rag_service import ask_question
+from app.services.rag_service import ask_question, stream_ask_question
 
 from app.db.models.chat_history import ChatHistory
 from app.db.models.chatbot import Chatbot
@@ -23,9 +24,8 @@ def chat(
     db: Session = Depends(get_db)
 ):
     """
-    Dashboard test endpoint — runs the full RAG pipeline but does NOT
+    Dashboard test endpoint — streams RAG answer via SSE, but does NOT
     save anything to ChatHistory or ChatAnalytics.
-    Use POST /public/chat/{chatbot_id} for real end-user conversations.
     """
 
     # Verify chatbot ownership
@@ -39,20 +39,25 @@ def chat(
     )
 
     if not chatbot:
-        return {
-            "error": "Chatbot not found"
-        }
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Chatbot not found"
+        )
 
-    response = ask_question(
-        question=payload.question,
-        chatbot_id=payload.chatbot_id,
-        db=db,
-        session_id=payload.session_id,
-        store=False  # test mode — no history or analytics stored
+    # Return the stream
+    return StreamingResponse(
+        stream_ask_question(
+            question=payload.question,
+            chatbot_id=payload.chatbot_id,
+            db=db,
+            session_id=payload.session_id,
+            store=False,  # test mode — no DB writes
+            system_prompt=payload.system_prompt,
+            temperature=payload.temperature
+        ),
+        media_type="text/event-stream"
     )
 
-    response["mode"] = "test"
-    return response
 
 
 @router.get("/history/{chatbot_id}")

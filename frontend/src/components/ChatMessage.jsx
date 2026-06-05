@@ -5,6 +5,11 @@ export default function ChatMessage({ message }) {
   const isUser = message.role === 'user';
   const [feedback, setFeedback] = useState(null); // 'up' | 'down' | null
 
+  // Skip rendering empty assistant messages to avoid duplicate/empty bubbles during typing/streaming start
+  if (!isUser && !message.content && !message.isError) {
+    return null;
+  }
+
   return (
     <div className={`chat-message ${isUser ? 'user' : 'assistant'} animate-slide-up`}>
       {!isUser && (

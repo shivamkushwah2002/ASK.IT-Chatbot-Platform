@@ -42,8 +42,8 @@ export function ChatbotProvider({ children }) {
    * Create a new chatbot via the API.
    * Backend is idempotent — returns existing one if already created.
    */
-  const createChatbot = useCallback(async (name, description = '') => {
-    const data = await apiCreateChatbot(token, name, description);
+  const createChatbot = useCallback(async (nameOrPayload, description = '') => {
+    const data = await apiCreateChatbot(token, nameOrPayload, description);
     setChatbot(data);
     setActiveBotId(data.id);
     return data;
@@ -52,8 +52,8 @@ export function ChatbotProvider({ children }) {
   /**
    * Update an existing chatbot.
    */
-  const updateChatbot = useCallback(async (id, name, description = '') => {
-    const data = await apiUpdateChatbot(token, id, name, description);
+  const updateChatbot = useCallback(async (id, nameOrPayload, description = '') => {
+    const data = await apiUpdateChatbot(token, id, nameOrPayload, description);
     setChatbot(data);
     return data;
   }, [token]);

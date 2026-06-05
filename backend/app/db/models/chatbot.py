@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime
+from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Float
 from datetime import datetime, timezone
 
 from app.db.base import Base
@@ -22,6 +22,23 @@ class Chatbot(Base):
     description = Column(
         String,
         nullable=True
+    )
+
+    domain = Column(
+        String,
+        nullable=True,
+        default="customer_support"
+    )
+
+    system_prompt = Column(
+        String,
+        nullable=True
+    )
+
+    temperature = Column(
+        Float,
+        nullable=True,
+        default=0.3
     )
     
     created_at = Column(

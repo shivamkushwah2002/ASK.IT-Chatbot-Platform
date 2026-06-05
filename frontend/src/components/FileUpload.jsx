@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useChatbots } from '../context/ChatbotContext';
-import { apiUploadPDF, apiGetDocuments, apiRenameDocument, apiDeleteDocument, apiGetDocumentViewUrl } from '../api/client';
+import { apiUploadPDF, apiGetDocuments, apiRenameDocument, apiDeleteDocument, apiGetDocumentViewUrl, apiScrapeURL } from '../api/client';
 import './FileUpload.css';
 
 function formatSize(bytes) {
@@ -18,6 +18,7 @@ function formatDate(dateStr) {
 
 // ── Single Document Row ──────────────────────────────────────────────────────
 function DocumentRow({ doc, token, onUpdated, onDeleted }) {
+  const isUrl = doc.filename.startsWith('http://') || doc.filename.startsWith('https://');
   const [mode, setMode] = useState('view');         // 'view' | 'renaming' | 'deleting'
   const [renameValue, setRenameValue] = useState(doc.filename);
   const [renameError, setRenameError] = useState('');
@@ -77,12 +78,20 @@ function DocumentRow({ doc, token, onUpdated, onDeleted }) {
   return (
     <>
       <div className={`file-item done ${isDeleting ? 'file-item-deleting' : ''}`}>
-        {/* File icon */}
+        {/* File / URL icon */}
         <div className="file-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-            <polyline points="14 2 14 8 20 8"/>
-          </svg>
+          {isUrl ? (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="2" y1="12" x2="22" y2="12"/>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            </svg>
+          ) : (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+            </svg>
+          )}
         </div>
 
         {/* File info / rename input */}
@@ -143,20 +152,30 @@ function DocumentRow({ doc, token, onUpdated, onDeleted }) {
           </div>
         ) : (
           <div className="doc-actions">
-            <span className="badge badge-success" style={{ marginRight: 8 }}>✓ Indexed</span>
+            <span className="badge badge-success" style={{ marginRight: 8 }}>
+              {isUrl ? '✓ Web Scraping' : '✓ Indexed'}
+            </span>
             {/* View */}
             <a
-              href={apiGetDocumentViewUrl(token, doc.id)}
+              href={isUrl ? doc.filename : apiGetDocumentViewUrl(token, doc.id)}
               target="_blank"
               rel="noopener noreferrer"
               className="doc-action-btn doc-action-view"
-              title="View PDF"
+              title={isUrl ? "Open website link" : "View PDF"}
               id={`view-btn-${doc.id}`}
             >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                <circle cx="12" cy="12" r="3"/>
-              </svg>
+              {isUrl ? (
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                  <polyline points="15 3 21 3 21 9"/>
+                  <line x1="10" y1="14" x2="21" y2="3"/>
+                </svg>
+              ) : (
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              )}
             </a>
             {/* Rename */}
             <button
@@ -219,6 +238,13 @@ export default function FileUpload() {
   const [documents, setDocuments] = useState([]);   // persisted docs from DB
   const [loadingDocs, setLoadingDocs] = useState(false);
   const [dragging, setDragging] = useState(false);
+  
+  // URL Scraping States
+  const [scrapeUrl, setScrapeUrl] = useState('');
+  const [scraping, setScraping] = useState(false);
+  const [scrapeError, setScrapeError] = useState('');
+  const [scrapeSuccess, setScrapeSuccess] = useState('');
+
   const inputRef = useRef(null);
 
   const refreshDocs = useCallback(async () => {
@@ -251,12 +277,34 @@ export default function FileUpload() {
   const handleDrop = useCallback((e) => {
     e.preventDefault();
     setDragging(false);
-    Array.from(e.dataTransfer.files).filter(f => f.type === 'application/pdf').forEach(uploadFile);
+    Array.from(e.dataTransfer.files).filter(f => {
+      const ext = f.name.split('.').pop().toLowerCase();
+      return ['pdf', 'txt', 'docx'].includes(ext);
+    }).forEach(uploadFile);
   }, [uploadFile]);
 
   const handleSelect = (e) => {
     Array.from(e.target.files).forEach(uploadFile);
     e.target.value = '';
+  };
+
+  const handleScrape = async () => {
+    const target = scrapeUrl.trim();
+    if (!target) return;
+    setScrapeError('');
+    setScrapeSuccess('');
+    setScraping(true);
+
+    try {
+      const data = await apiScrapeURL(token, activeBotId, target);
+      setScrapeSuccess(data.message);
+      setScrapeUrl('');
+      await refreshDocs();
+    } catch (err) {
+      setScrapeError(err.message);
+    } finally {
+      setScraping(false);
+    }
   };
 
   const removeFile = (id) => setFiles(prev => prev.filter(f => f.id !== id));
@@ -308,7 +356,7 @@ export default function FileUpload() {
         id="file-drop-zone"
         style={{ opacity: !activeBotId ? 0.5 : 1, cursor: !activeBotId ? 'not-allowed' : 'pointer' }}
       >
-        <input ref={inputRef} type="file" accept=".pdf" multiple onChange={handleSelect} style={{ display: 'none' }} id="file-input" />
+        <input ref={inputRef} type="file" accept=".pdf,.txt,.docx" multiple onChange={handleSelect} style={{ display: 'none' }} id="file-input" />
         <div className="drop-icon">
           <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="url(#uploadGrad)" strokeWidth="1.5">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -316,14 +364,14 @@ export default function FileUpload() {
             <line x1="12" y1="3" x2="12" y2="15"/>
             <defs>
               <linearGradient id="uploadGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#6366f1"/>
-                <stop offset="100%" stopColor="#8b5cf6"/>
+                <stop offset="0%" stopColor="var(--primary)"/>
+                <stop offset="100%" stopColor="var(--primary)"/>
               </linearGradient>
             </defs>
           </svg>
         </div>
-        <p className="drop-title">{dragging ? 'Release to upload' : 'Drop PDFs here or click to browse'}</p>
-        <p className="drop-hint">Supports PDF files · Multiple files allowed</p>
+        <p className="drop-title">{dragging ? 'Release to upload' : 'Drop files here or click to browse'}</p>
+        <p className="drop-hint">Supports PDF, TXT, and DOCX files · Multiple files allowed</p>
         <button
           className="btn btn-primary btn-sm"
           onClick={(e) => { e.stopPropagation(); if (activeBotId) inputRef.current?.click(); }}
@@ -332,6 +380,47 @@ export default function FileUpload() {
         >
           Choose Files
         </button>
+      </div>
+
+      {/* URL Scraper Section */}
+      <div className={`scrape-zone ${!activeBotId ? 'disabled' : ''}`} style={{ opacity: !activeBotId ? 0.5 : 1 }}>
+        <h4 className="scrape-title">Scrape Web Page</h4>
+        <p className="scrape-desc">Paste a webpage URL to extract clean text and index it directly in your Knowledge Base.</p>
+        <div className="scrape-input-group">
+          <div className="scrape-input-wrap">
+            <svg className="scrape-globe-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="2" y1="12" x2="22" y2="12"/>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            </svg>
+            <input
+              type="text"
+              className="scrape-input"
+              placeholder="https://example.com/about-us"
+              value={scrapeUrl}
+              onChange={(e) => { setScrapeUrl(e.target.value); setScrapeError(''); setScrapeSuccess(''); }}
+              disabled={!activeBotId || scraping}
+              id="scrape-url-input"
+            />
+          </div>
+          <button
+            className="btn btn-primary scrape-btn"
+            onClick={handleScrape}
+            disabled={!activeBotId || scraping || !scrapeUrl.trim()}
+            id="scrape-url-btn"
+          >
+            {scraping ? (
+              <>
+                <div className="spinner" style={{ width: 14, height: 14, marginRight: 6 }} />
+                Scraping...
+              </>
+            ) : (
+              'Scrape Page'
+            )}
+          </button>
+        </div>
+        {scrapeError && <p className="scrape-error-text">{scrapeError}</p>}
+        {scrapeSuccess && <p className="scrape-success-text">✓ {scrapeSuccess}</p>}
       </div>
 
       {/* In-session upload queue */}

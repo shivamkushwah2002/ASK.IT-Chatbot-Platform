@@ -6,12 +6,13 @@ The platform owner's dashboard uses POST /chat/ (store=False) for testing.
 """
 
 from fastapi import APIRouter, HTTPException, status, Depends
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.db.models.chatbot import Chatbot
 from app.schemas.chat import PublicChatRequest
-from app.services.rag_service import ask_question
+from app.services.rag_service import ask_question, stream_ask_question
 
 router = APIRouter()
 
@@ -39,14 +40,15 @@ def public_chat(
             detail="Chatbot not found"
         )
 
-    # Run the RAG pipeline with store=True → saves history + analytics
-    response = ask_question(
-        question=payload.question,
-        chatbot_id=chatbot_id,
-        db=db,
-        session_id=payload.session_id,
-        store=True  # live mode — always persist
+    # Return the stream with store=True to persist history + analytics
+    return StreamingResponse(
+        stream_ask_question(
+            question=payload.question,
+            chatbot_id=chatbot_id,
+            db=db,
+            session_id=payload.session_id,
+            store=True  # live mode — always persist
+        ),
+        media_type="text/event-stream"
     )
 
-    response["mode"] = "live"
-    return response

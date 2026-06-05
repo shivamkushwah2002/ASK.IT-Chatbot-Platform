@@ -10,16 +10,16 @@
 }
 
 .session-item:hover {
-  background: var(--glass-bg-hover);
+  background: var(--surface-hover);
   color: var(--text-primary);
 }
 
 .session-item.active {
   background: var(--primary-light);
-  color: var(--accent);
+  color: var(--primary);
 }
 
-.session-item.active .session-icon { color: var(--accent); }
+.session-item.active .session-icon { color: var(--primary); }
 
 .session-icon {
   color: var(--text-muted);

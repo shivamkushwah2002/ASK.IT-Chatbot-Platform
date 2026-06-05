@@ -30,7 +30,7 @@ export default function Embed() {
   const chatbotId = chatbot?.id ?? 'YOUR_CHATBOT_ID';
 
   // Widget appearance
-  const [color, setColor] = useState('#6366f1');
+  const [color, setColor] = useState('#ff4f00');
   const [greeting, setGreeting] = useState('Hi! How can I help you today?');
   const [position, setPosition] = useState('bottom-right');
   const [size, setSize] = useState(56);
@@ -98,7 +98,7 @@ export default function Embed() {
                   />
                   <span className="color-value">{color}</span>
                   <div className="color-swatches">
-                    {['#6366f1', '#8b5cf6', '#ec4899', '#06b6d4', '#10b981', '#f59e0b'].map((c) => (
+                    {['#ff4f00', '#8b5cf6', '#ec4899', '#06b6d4', '#10b981', '#f59e0b'].map((c) => (
                       <button
                         key={c}
                         className={`swatch ${color === c ? 'active' : ''}`}

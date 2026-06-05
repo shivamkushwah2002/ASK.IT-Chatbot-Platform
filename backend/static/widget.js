@@ -291,13 +291,60 @@
                 body: JSON.stringify({ question, session_id: sessionId }),
             });
 
-            const data = await res.json();
             hideTyping();
 
             if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
                 addMessage("assistant", "⚠️ " + (data.detail || "Something went wrong."));
-            } else {
-                addMessage("assistant", data.answer || "No response received.");
+                sendBtn.disabled = false;
+                input.focus();
+                return;
+            }
+
+            // Create placeholder assistant bubble
+            const row = document.createElement("div");
+            row.className = "askit-msg assistant";
+            const bubble = document.createElement("div");
+            bubble.className = "askit-bubble";
+            bubble.textContent = "";
+            row.appendChild(bubble);
+            msgArea.appendChild(row);
+            msgArea.scrollTop = msgArea.scrollHeight;
+
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let done = false;
+            let textBuffer = "";
+
+            while (!done) {
+                const { value, done: doneReading } = await reader.read();
+                done = doneReading;
+                textBuffer += decoder.decode(value, { stream: !done });
+
+                let boundary = textBuffer.indexOf("\n\n");
+                while (boundary !== -1) {
+                    const block = textBuffer.substring(0, boundary);
+                    textBuffer = textBuffer.substring(boundary + 2);
+
+                    const lines = block.split("\n");
+                    for (const line of lines) {
+                        if (line.startsWith("data: ")) {
+                            try {
+                                const data = JSON.parse(line.substring(6));
+                                if (data.t) {
+                                    bubble.textContent += data.t;
+                                    msgArea.scrollTop = msgArea.scrollHeight;
+                                } else if (data.status === "done") {
+                                    bubble.textContent = data.answer; // finalize text
+                                    msgArea.scrollTop = msgArea.scrollHeight;
+                                }
+                            } catch (e) {
+                                console.error("Failed to parse SSE chunk:", e);
+                            }
+                        }
+                    }
+                    boundary = textBuffer.indexOf("\n\n");
+                }
             }
         } catch (err) {
             hideTyping();

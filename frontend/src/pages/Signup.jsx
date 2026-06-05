@@ -49,9 +49,7 @@ export default function Signup() {
   const strengthColor = ['', '#ef4444', '#f59e0b', '#10b981'][strength];
 
   return (
-    <div className="auth-page bg-grid">
-      <div className="auth-orb auth-orb-1" />
-      <div className="auth-orb auth-orb-2" />
+    <div className="auth-page">
 
       <div className="auth-card glass animate-slide-up">
         {/* Logo */}
@@ -121,7 +119,7 @@ export default function Signup() {
                     <div
                       key={i}
                       className="strength-segment"
-                      style={{ background: i <= strength ? strengthColor : 'var(--glass-border)' }}
+                      style={{ background: i <= strength ? strengthColor : 'var(--border)' }}
                     />
                   ))}
                 </div>

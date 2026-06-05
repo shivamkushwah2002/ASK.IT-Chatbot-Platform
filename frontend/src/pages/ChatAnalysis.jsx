@@ -44,6 +44,37 @@ export default function ChatAnalysis() {
   const unresolved = total - resolved;
   const resolvedPct = total > 0 ? Math.round((resolved / total) * 100) : 0;
 
+  const [hoveredPoint, setHoveredPoint] = useState(null);
+
+  // Group queries by date for the timeline chart (last 7 days)
+  const timelineData = (() => {
+    const days = [];
+    const dateCounts = {};
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const label = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      days.push(label);
+      dateCounts[label] = 0;
+    }
+    analytics.forEach(a => {
+      if (!a.created_at) return;
+      const label = new Date(a.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      if (label in dateCounts) {
+        dateCounts[label] += 1;
+      }
+    });
+    return days.map(label => ({ label, count: dateCounts[label] }));
+  })();
+
+  // Generate SVG coordinates for line chart (Width: 500, Height: 200)
+  const maxCount = Math.max(...timelineData.map(d => d.count), 4); // default scale up to 4 if empty
+  const points = timelineData.map((d, i) => {
+    const x = 40 + (i * 440) / 6;
+    const y = 170 - (d.count * 150) / maxCount;
+    return { x, y, label: d.label, count: d.count };
+  });
+
   // Filtered + searched records
   const visible = analytics.filter(a => {
     const matchesFilter =
@@ -133,28 +164,174 @@ export default function ChatAnalysis() {
         </div>
       </div>
 
-      {/* ── Resolution bar ─────────────────────────────── */}
-      {total > 0 && (
-        <div className="ca-progress-section">
-          <div className="ca-progress-header">
-            <span className="ca-progress-label">Resolution Progress</span>
-            <span className="ca-progress-value">{resolvedPct}% resolved</span>
+      {/* ── Visual Charts Section ── */}
+      {total > 0 ? (
+        <div className="ca-charts-grid">
+          {/* Donut Chart */}
+          <div className="ca-chart-card">
+            <h4 className="ca-chart-title">Resolution Distribution</h4>
+            <div className="ca-donut-wrap">
+              <svg width="180" height="180" viewBox="0 0 180 180" className="ca-donut-svg">
+                <defs>
+                  <linearGradient id="donutGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#10b981" />
+                    <stop offset="100%" stopColor="#34d399" />
+                  </linearGradient>
+                </defs>
+                <circle cx="90" cy="90" r="70" stroke="rgba(255,255,255,0.06)" strokeWidth="12" fill="none" />
+                <circle
+                  cx="90"
+                  cy="90"
+                  r="70"
+                  stroke="url(#donutGrad)"
+                  strokeWidth="12"
+                  fill="none"
+                  strokeDasharray="439.8"
+                  strokeDashoffset={439.8 - (439.8 * resolvedPct) / 100}
+                  strokeLinecap="round"
+                  transform="rotate(-90 90 90)"
+                  style={{ transition: 'stroke-dashoffset 1s ease-in-out' }}
+                />
+                <text x="90" y="95" textAnchor="middle" fill="var(--text-primary)" fontSize="28" fontWeight="800">{resolvedPct}%</text>
+                <text x="90" y="115" textAnchor="middle" fill="var(--text-muted)" fontSize="10" fontWeight="700" letterSpacing="0.08em">RESOLVED</text>
+              </svg>
+            </div>
+            <div className="ca-progress-legend" style={{ justifyContent: 'center', marginTop: '12px' }}>
+              <span className="ca-legend-resolved">
+                <span className="ca-legend-dot ca-dot-success" /> Resolved ({resolved})
+              </span>
+              <span className="ca-legend-unresolved">
+                <span className="ca-legend-dot ca-dot-warning" /> Unresolved ({unresolved})
+              </span>
+            </div>
           </div>
-          <div className="ca-progress-bar-bg">
-            <div
-              className="ca-progress-bar-fill"
-              style={{ width: `${resolvedPct}%` }}
-            />
-          </div>
-          <div className="ca-progress-legend">
-            <span className="ca-legend-resolved">
-              <span className="ca-legend-dot ca-dot-success" /> Resolved ({resolved})
-            </span>
-            <span className="ca-legend-unresolved">
-              <span className="ca-legend-dot ca-dot-warning" /> Unresolved ({unresolved})
-            </span>
+
+          {/* Line Chart */}
+          <div className="ca-chart-card ca-chart-wide">
+            <h4 className="ca-chart-title">Query Activity (Last 7 Days)</h4>
+            <div className="ca-line-chart-wrap" style={{ position: 'relative', marginTop: '12px' }}>
+              <svg width="100%" height="200" viewBox="0 0 500 200" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="areaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.25" />
+                    <stop offset="100%" stopColor="var(--primary)" stopOpacity="0.0" />
+                  </linearGradient>
+                  <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="var(--primary)" />
+                    <stop offset="100%" stopColor="var(--primary)" />
+                  </linearGradient>
+                </defs>
+
+                {/* Gridlines */}
+                {[0, 1, 2, 3].map((g) => {
+                  const y = 20 + g * 50;
+                  return (
+                    <line
+                      key={g}
+                      x1="40"
+                      y1={y}
+                      x2="480"
+                      y2={y}
+                      stroke="rgba(255,255,255,0.04)"
+                      strokeWidth="1"
+                    />
+                  );
+                })}
+
+                {/* Area Fill */}
+                {points.length > 0 && (
+                  <path
+                    d={`${points.map((p, idx) => (idx === 0 ? 'M' : 'L') + p.x + ',' + p.y).join(' ')} L ${points[points.length - 1].x},170 L ${points[0].x},170 Z`}
+                    fill="url(#areaGrad)"
+                  />
+                )}
+
+                {/* Line Path */}
+                {points.length > 0 && (
+                  <path
+                    d={points.map((p, idx) => (idx === 0 ? 'M' : 'L') + p.x + ',' + p.y).join(' ')}
+                    fill="none"
+                    stroke="url(#lineGrad)"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                )}
+
+                {/* Axis Labels */}
+                {points.map((p, idx) => (
+                  <text
+                    key={idx}
+                    x={p.x}
+                    y="190"
+                    textAnchor="middle"
+                    fill="var(--text-muted)"
+                    fontSize="10"
+                    fontWeight="500"
+                  >
+                    {p.label}
+                  </text>
+                ))}
+
+                {/* Interactive Points */}
+                {points.map((p, idx) => (
+                  <g key={idx}>
+                    {hoveredPoint === idx && (
+                      <circle
+                        cx={p.x}
+                        cy={p.y}
+                        r="8"
+                        fill="var(--primary)"
+                        opacity="0.3"
+                      />
+                    )}
+                    <circle
+                      cx={p.x}
+                      cy={p.y}
+                      r="4"
+                      fill="#fff"
+                      stroke="var(--primary)"
+                      strokeWidth="2.5"
+                      style={{ cursor: 'pointer' }}
+                      onMouseEnter={() => setHoveredPoint(idx)}
+                      onMouseLeave={() => setHoveredPoint(null)}
+                    />
+                    <circle
+                      cx={p.x}
+                      cy={p.y}
+                      r="16"
+                      fill="transparent"
+                      style={{ cursor: 'pointer' }}
+                      onMouseEnter={() => setHoveredPoint(idx)}
+                      onMouseLeave={() => setHoveredPoint(null)}
+                    />
+                  </g>
+                ))}
+              </svg>
+
+              {/* Tooltip Overlay */}
+              {hoveredPoint !== null && points[hoveredPoint] && (
+                <div
+                  className="ca-chart-tooltip"
+                  style={{
+                    left: `${(points[hoveredPoint].x / 500) * 100}%`,
+                    top: `${(points[hoveredPoint].y / 200) * 100 - 15}%`,
+                    transform: 'translate(-50%, -50%)',
+                  }}
+                >
+                  <span className="ca-tooltip-date">{points[hoveredPoint].label}</span>
+                  <span className="ca-tooltip-value">{points[hoveredPoint].count} queries</span>
+                </div>
+              )}
+            </div>
           </div>
         </div>
+      ) : (
+        !loading && !error && chatbot && (
+          <div className="ca-progress-section" style={{ textAlign: 'center', padding: '36px' }}>
+            <span style={{ color: 'var(--text-muted)' }}>Start chatting with your bot to generate graphical activity analysis!</span>
+          </div>
+        )
       )}
 
       {/* ── Filter + Search ─────────────────────────────── */}

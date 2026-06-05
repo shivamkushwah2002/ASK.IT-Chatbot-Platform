@@ -94,11 +94,9 @@ export default function DashboardHome({ onStartChat, onOpenCreateBot }) {
     <div className="dh-root">
       {/* ── Welcome Banner ─────────────────────────────── */}
       <div className="dh-banner">
-        <div className="dh-banner-orb dh-orb-1" />
-        <div className="dh-banner-orb dh-orb-2" />
         <div className="dh-banner-content">
           <h1 className="dh-banner-title">
-            {greeting}, {displayName}! <span className="dh-wave">👋</span>
+            {greeting}, {displayName}! 👋
           </h1>
           <p className="dh-banner-sub">
             Your AI is ready. Upload documents and start asking questions — no setup required.

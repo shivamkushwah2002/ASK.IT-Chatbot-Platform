@@ -13,3 +13,6 @@ sentence-transformers
 faiss-cpu
 pypdf
 ollama
+beautifulsoup4
+docx2txt
+requests

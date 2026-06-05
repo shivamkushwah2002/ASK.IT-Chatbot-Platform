@@ -2,9 +2,9 @@
 .theme-icon-btn {
   width: 36px;
   height: 36px;
-  border-radius: var(--radius-full);
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -17,11 +17,9 @@
 }
 
 .theme-icon-btn:hover {
-  background: var(--glass-bg-hover);
-  border-color: var(--glass-border-hover);
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
   color: var(--text-primary);
-  transform: scale(1.05);
-  box-shadow: 0 0 12px var(--primary-glow);
 }
 
 /* Icon swap container */
@@ -57,9 +55,9 @@
   align-items: center;
   gap: 8px;
   padding: 6px 10px 6px 6px;
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-full);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: all var(--transition-base);
   color: var(--text-secondary);
@@ -69,8 +67,8 @@
 }
 
 .theme-pill:hover {
-  background: var(--glass-bg-hover);
-  border-color: var(--glass-border-hover);
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
   color: var(--text-primary);
 }
 

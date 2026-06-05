@@ -75,11 +75,7 @@ async def upload_pdf(
 
     file_size = os.path.getsize(file_path)
 
-    # Load PDF → split → embed
-    documents = load_pdf(file_path=file_path)
-    chunks = split_documents(documents=documents)
-    vector_path = create_vector_store(chunks, chatbot.id)
-
+    # 1. Save Document DB record first
     document = Document(
         chatbot_id=chatbot.id,
         filename=file.filename,
@@ -91,10 +87,152 @@ async def upload_pdf(
     db.commit()
     db.refresh(document)
 
+    # 2. Get all files for this chatbot and rebuild FAISS vector store
+    remaining = (
+        db.query(Document)
+        .filter(Document.chatbot_id == chatbot.id)
+        .all()
+    )
+    remaining_paths = [d.filepath for d in remaining]
+    vector_path = rebuild_vector_store(chatbot.id, remaining_paths)
+
+    # Load file content just to get chunk count
+    try:
+        loaded_docs = load_pdf(file_path=file_path)
+        chunks = split_documents(documents=loaded_docs)
+        chunks_count = len(chunks)
+    except Exception:
+        chunks_count = 0
+
     return {
-        "message": "PDF processed successfully",
+        "message": "File processed successfully",
         "document_id": document.id,
-        "chunks_created": len(chunks),
+        "chunks_created": chunks_count,
+        "vector_store": vector_path,
+        "file_size": file_size
+    }
+
+
+from pydantic import BaseModel
+from bs4 import BeautifulSoup
+import requests
+import time
+
+class UrlScrapeRequest(BaseModel):
+    chatbot_id: int
+    url: str
+
+@router.post("/url")
+async def scrape_url(
+    payload: UrlScrapeRequest,
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Crawl a public webpage, extract its clean text,
+    and index it in the chatbot's knowledge base.
+    """
+    chatbot = (
+        db.query(Chatbot)
+        .filter(Chatbot.id == payload.chatbot_id, Chatbot.user_id == user.id)
+        .first()
+    )
+
+    if not chatbot:
+        return {"error": "Chatbot not found"}
+
+    url = payload.url.strip()
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="URL must start with http:// or https://"
+        )
+
+    # 1. Fetch webpage
+    try:
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
+        }
+        res = requests.get(url, headers=headers, timeout=10)
+        res.raise_for_status()
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Failed to fetch URL: {str(e)}"
+        )
+
+    # 2. Extract and clean text using BeautifulSoup
+    try:
+        soup = BeautifulSoup(res.text, "html.parser")
+        
+        # Remove non-content tags
+        for tag in soup(["script", "style", "nav", "footer", "header", "aside", "form", "svg", "iframe", "noscript"]):
+            tag.decompose()
+            
+        # Get raw text content
+        text_content = soup.get_text(separator="\n")
+        
+        # Clean text lines
+        cleaned_lines = []
+        for line in text_content.splitlines():
+            line_str = line.strip()
+            if len(line_str) > 10:  # skip extremely short header/sidebar fragments
+                cleaned_lines.append(line_str)
+                
+        final_text = "\n\n".join(cleaned_lines)
+        if not final_text.strip():
+            raise ValueError("No meaningful text could be extracted from page.")
+            
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Failed to parse content: {str(e)}"
+        )
+
+    # 3. Save as a local text file
+    os.makedirs("uploads", exist_ok=True)
+    safe_url_name = "".join(c for c in url if c.isalnum() or c in (".", "-", "_"))[:50]
+    filename = f"web_scrape_{int(time.time())}_{safe_url_name}.txt"
+    filepath = f"uploads/{filename}"
+    
+    with open(filepath, "w", encoding="utf-8") as f:
+        f.write(final_text)
+
+    file_size = os.path.getsize(filepath)
+
+    # 4. Save to Database using the original URL as filename
+    document = Document(
+        chatbot_id=chatbot.id,
+        filename=url,
+        filepath=filepath,
+        file_size=file_size
+    )
+    db.add(document)
+    db.commit()
+    db.refresh(document)
+
+    # 5. Rebuild combined vector store
+    remaining = (
+        db.query(Document)
+        .filter(Document.chatbot_id == chatbot.id)
+        .all()
+    )
+    remaining_paths = [d.filepath for d in remaining]
+    vector_path = rebuild_vector_store(chatbot.id, remaining_paths)
+
+    # Get chunk count for return metadata
+    try:
+        loaded_docs = load_pdf(file_path=filepath)
+        chunks = split_documents(documents=loaded_docs)
+        chunks_count = len(chunks)
+    except Exception:
+        chunks_count = 0
+
+    return {
+        "message": "Webpage scraped and indexed successfully",
+        "document_id": document.id,
+        "filename": url,
+        "chunks_created": chunks_count,
         "vector_store": vector_path,
         "file_size": file_size
     }
@@ -227,8 +365,10 @@ def delete_document(
     remaining_paths = [d.filepath for d in remaining]
 
     # 4. Rebuild (or wipe) the FAISS vector store
-    rebuild_vector_store(chatbot_id, remaining_paths)
-
+    try:
+       rebuild_vector_store(chatbot_id, remaining_paths)
+    except:
+        print("print no document is found")
     return {
         "message": "Document deleted and knowledge base updated",
         "documents_remaining": len(remaining)

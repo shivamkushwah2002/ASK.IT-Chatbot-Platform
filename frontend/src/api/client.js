@@ -49,14 +49,21 @@ export async function apiGetChatbot(token) {
 /**
  * Create a new chatbot. Backend is idempotent — returns existing one if already created.
  */
-export async function apiCreateChatbot(token, name, description = '') {
+export async function apiCreateChatbot(token, nameOrPayload, description = '') {
+  let bodyObj;
+  if (typeof nameOrPayload === 'object' && nameOrPayload !== null) {
+    bodyObj = nameOrPayload;
+  } else {
+    bodyObj = { name: nameOrPayload, description };
+  }
+
   const res = await fetch(`${BASE_URL}/chatbot/`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ name, description }),
+    body: JSON.stringify(bodyObj),
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.detail || 'Failed to create chatbot');
@@ -66,14 +73,21 @@ export async function apiCreateChatbot(token, name, description = '') {
 /**
  * Update an existing chatbot's name and description.
  */
-export async function apiUpdateChatbot(token, chatbotId, name, description = '') {
+export async function apiUpdateChatbot(token, chatbotId, nameOrPayload, description = '') {
+  let bodyObj;
+  if (typeof nameOrPayload === 'object' && nameOrPayload !== null) {
+    bodyObj = nameOrPayload;
+  } else {
+    bodyObj = { name: nameOrPayload, description };
+  }
+
   const res = await fetch(`${BASE_URL}/chatbot/${chatbotId}`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ name, description }),
+    body: JSON.stringify(bodyObj),
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.detail || 'Failed to update chatbot');
@@ -114,6 +128,23 @@ export async function apiUploadPDF(token, chatbotId, file) {
   const data = await res.json();
   if (!res.ok) throw new Error(data.detail || data.error || 'Upload failed');
   return data; // { message, chunks_created, vector_store }
+}
+
+/**
+ * Scrape a public webpage URL and index it in the chatbot's knowledge base.
+ */
+export async function apiScrapeURL(token, chatbotId, url) {
+  const res = await fetch(`${BASE_URL}/upload/url`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ chatbot_id: chatbotId, url }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || data.error || 'Scraping failed');
+  return data; // { message, document_id, filename, chunks_created, file_size }
 }
 
 /**
@@ -183,17 +214,22 @@ export function apiGetDocumentViewUrl(token, docId) {
   return `${BASE_URL}/upload/${docId}/view?token=${encodeURIComponent(token)}`;
 }
 
-// ─── Chat ─────────────────────────────────────────────────────────────────────
-
 /**
- * Send a question to a chatbot's RAG pipeline.
+ * Send a question to a chatbot's RAG pipeline and stream the tokens.
  * @param {string} token - JWT access token
  * @param {number} chatbotId - integer DB id of the chatbot
  * @param {string} question - user's question
+ * @param {function} onToken - callback executed for each incoming token chunk
+ * @param {function} onDone - callback executed with final metadata when stream finishes
  * @param {string|null} sessionId - optional visitor session identifier
  */
-export async function apiSendMessage(token, chatbotId, question, sessionId = null) {
-  const body = { chatbot_id: chatbotId, question };
+export async function apiSendMessage(token, chatbotId, question, onToken, onDone, sessionId = null, system_prompt = '', temperature = 0.3) {
+  const body = { 
+    chatbot_id: chatbotId, 
+    question,
+    system_prompt,
+    temperature
+  };
   if (sessionId) body.session_id = sessionId;
 
   const res = await fetch(`${BASE_URL}/chat/`, {
@@ -204,10 +240,47 @@ export async function apiSendMessage(token, chatbotId, question, sessionId = nul
     },
     body: JSON.stringify(body),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || data.error || 'Chat request failed');
-  return data; // { question, answer, sources_used, sources[] }
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.detail || data.error || 'Chat request failed');
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let done = false;
+  let textBuffer = '';
+
+  while (!done) {
+    const { value, done: doneReading } = await reader.read();
+    done = doneReading;
+    textBuffer += decoder.decode(value, { stream: !done });
+    
+    let boundary = textBuffer.indexOf('\n\n');
+    while (boundary !== -1) {
+      const block = textBuffer.substring(0, boundary);
+      textBuffer = textBuffer.substring(boundary + 2);
+      
+      const lines = block.split('\n');
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          try {
+            const data = JSON.parse(line.substring(6));
+            if (data.t) {
+              onToken(data.t);
+            } else if (data.status === 'done') {
+              onDone(data);
+            }
+          } catch (e) {
+            console.error("Failed to parse SSE token:", e);
+          }
+        }
+      }
+      boundary = textBuffer.indexOf('\n\n');
+    }
+  }
 }
+
 
 /**
  * Fetch the full chat history for a chatbot (all Q&A pairs, newest first).

@@ -84,13 +84,13 @@ export default function ChatWindow() {
                 <path d="M2 12l10 5 10-5" stroke="url(#emptyGrad)" strokeWidth="1.5" fill="none"/>
                 <defs>
                   <linearGradient id="emptyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#6366f1"/>
-                    <stop offset="100%" stopColor="#8b5cf6"/>
+                    <stop offset="0%" stopColor="var(--primary)"/>
+                    <stop offset="100%" stopColor="var(--primary)"/>
                   </linearGradient>
                 </defs>
               </svg>
             </div>
-            <h3 className="chat-empty-title">Ask anything about your PDFs</h3>
+            <h3 className="chat-empty-title">Ask anything about your Documents</h3>
             <p className="chat-empty-desc">Upload documents in the Knowledge Base, then ask questions here.</p>
             <div className="chat-suggestions">
               {[
@@ -113,7 +113,7 @@ export default function ChatWindow() {
         )}
 
         {/* Typing indicator */}
-        {sending && (
+        {sending && (messages.length === 0 || messages[messages.length - 1].role !== 'assistant' || !messages[messages.length - 1].content) && (
           <div className="typing-indicator">
             <div className="message-avatar bot-avatar">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none">

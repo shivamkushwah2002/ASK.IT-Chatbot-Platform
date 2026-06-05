@@ -6,8 +6,8 @@
 
 /* Drop Zone */
 .drop-zone {
-  border: 2px dashed var(--glass-border);
-  border-radius: var(--radius-xl);
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-lg);
   padding: 48px 24px;
   display: flex;
   flex-direction: column;
@@ -15,14 +15,13 @@
   text-align: center;
   cursor: pointer;
   transition: all var(--transition-base);
-  background: var(--glass-bg);
+  background: var(--surface);
 }
 
 .drop-zone:hover,
 .drop-zone.dragging {
   border-color: var(--primary);
   background: var(--primary-light);
-  box-shadow: 0 0 30px rgba(99, 102, 241, 0.1);
 }
 
 .drop-icon {
@@ -34,14 +33,13 @@
   align-items: center;
   justify-content: center;
   margin-bottom: 16px;
-  border: 1px solid rgba(99, 102, 241, 0.2);
+  border: 1px solid var(--primary-border);
   transition: all var(--transition-base);
 }
 
 .drop-zone:hover .drop-icon,
 .drop-zone.dragging .drop-icon {
-  background: rgba(99, 102, 241, 0.25);
-  box-shadow: 0 0 20px var(--primary-glow);
+  background: var(--primary-light);
 }
 
 .drop-title {
@@ -82,12 +80,12 @@
 
 .doc-count-badge {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-muted);
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-full);
-  padding: 2px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 2px 8px;
 }
 
 /* Empty state */
@@ -98,8 +96,8 @@
   padding: 20px 16px;
   color: var(--text-muted);
   font-size: 13px;
-  background: var(--glass-bg);
-  border: 1px dashed var(--glass-border);
+  background: var(--surface);
+  border: 1px dashed var(--border);
   border-radius: var(--radius-md);
 }
 
@@ -109,18 +107,18 @@
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  animation: slideUp 0.3s ease;
+  animation: slideUp 0.25s ease;
   transition: border-color var(--transition-fast), opacity var(--transition-base);
 }
 
-.file-item.done  { border-color: rgba(16, 185, 129, 0.2); }
-.file-item.error { border-color: rgba(239, 68, 68, 0.2); }
+.file-item.done  { border-color: var(--success-border); }
+.file-item.error { border-color: var(--error-border); }
 
 .file-item:hover {
-  border-color: var(--glass-border-hover);
+  border-color: var(--border-hover);
 }
 
 /* Deleting state */
@@ -193,7 +191,7 @@
 }
 
 .doc-rename-input {
-  background: var(--bg-secondary, #1e1e2e);
+  background: var(--surface);
   border: 1.5px solid var(--primary);
   border-radius: var(--radius-sm);
   padding: 5px 10px;
@@ -238,7 +236,7 @@
 }
 
 .doc-action-btn:hover {
-  background: var(--glass-bg-hover);
+  background: var(--surface-hover);
   color: var(--text-primary);
 }
 
@@ -248,8 +246,8 @@
 }
 
 .doc-action-view:hover {
-  color: var(--accent, #8b5cf6);
-  background: var(--accent-soft, rgba(139,92,246,0.12));
+  color: var(--primary);
+  background: var(--primary-light);
 }
 
 .doc-action-delete:hover {
@@ -264,7 +262,7 @@
 
 .doc-action-cancel:hover {
   color: var(--text-primary);
-  background: var(--glass-bg-hover);
+  background: var(--surface-hover);
 }
 
 /* ── Delete Confirmation Row ──────────────────────── */
@@ -286,10 +284,10 @@
 .doc-confirm-row strong { color: var(--text-primary); }
 
 .doc-confirm-btn {
-  padding: 4px 12px;
-  border-radius: var(--radius-full);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: all var(--transition-fast);
   flex-shrink: 0;
@@ -307,12 +305,105 @@
 }
 
 .doc-confirm-no {
-  background: var(--glass-bg);
+  background: var(--surface);
   color: var(--text-secondary);
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--border);
 }
 
 .doc-confirm-no:hover {
-  background: var(--glass-bg-hover);
+  background: var(--surface-hover);
   color: var(--text-primary);
+}
+
+/* ── URL Scraper Section ── */
+.scrape-zone {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: all var(--transition-base);
+}
+
+.scrape-zone.disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.scrape-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.scrape-desc {
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.4;
+  margin: 0;
+}
+
+.scrape-input-group {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.scrape-input-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 200px;
+}
+
+.scrape-globe-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.scrape-input {
+  width: 100%;
+  padding: 8px 12px 8px 36px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.scrape-input:focus {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.scrape-btn {
+  padding: 10px 20px;
+  font-size: 13px;
+  height: 38px;
+  border-radius: var(--radius-md);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.scrape-error-text {
+  font-size: 12px;
+  color: var(--error);
+  margin: 4px 0 0 0;
+}
+
+.scrape-success-text {
+  font-size: 12px;
+  color: var(--success);
+  margin: 4px 0 0 0;
 }

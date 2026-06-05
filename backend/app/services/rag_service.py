@@ -1,15 +1,25 @@
 from sqlalchemy.orm import Session
-from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.output_parsers import StrOutputParser
+import json
 
 from app.services.vector_store_service import load_vector_store
 from app.services.llm_service import get_llm
 from app.db.models.chat_analytics import ChatAnalytics
 from app.db.models.chat_history import ChatHistory
+from app.db.models.chatbot import Chatbot
+
+CONDENSE_QUESTION_SYSTEM_PROMPT = """Given a chat history and the latest user question \
+which might reference context in the chat history, formulate a standalone question \
+which can be understood without the chat history. Do NOT answer the question, \
+just reformulate it if needed and otherwise return it as is. Do NOT wrap the question in quotes."""
+
 
 SYSTEM_PROMPT = """You are a helpful, friendly, and professional support assistant.
 Answer the user's question using ONLY the provided knowledge base content.
-Speak naturally and confidently, like a knowledgeable human expert.
+Speak naturally and confidently, like a knowledgeable human expert."""
 
+RULES ="""
 STRICT RULES:
 1. Ground your answers strictly in the provided knowledge base content. Do NOT make up or assume any information.
 2. NEVER mention technical terms like "documents", "context", "uploaded files", "AI", "language model", "knowledge base", "database", or "knowledge base content".
@@ -36,15 +46,23 @@ def ask_question(
     chatbot_id: int,
     db: Session,
     session_id: str | None = None,
-    store: bool = True  # False = test/dashboard mode — no DB writes
+    store: bool = True,  # False = test/dashboard mode — no DB writes
+    system_prompt: str | None = None,
+    temperature: float | None = None
 ):
     """
-    Main RAG pipeline.
-
-    Args:
-        store: When True (default), saves ChatHistory + ChatAnalytics.
-               When False (test/dashboard), returns the answer without storing anything.
+    Main RAG pipeline with Conversational Memory support.
     """
+    # Fetch chatbot customization settings
+    chatbot = db.query(Chatbot).filter(Chatbot.id == chatbot_id).first()
+    
+    active_prompt = system_prompt
+    if active_prompt is None:
+        active_prompt = chatbot.system_prompt if chatbot and chatbot.system_prompt else SYSTEM_PROMPT
+        
+    active_temp = temperature
+    if active_temp is None:
+        active_temp = chatbot.temperature if chatbot and chatbot.temperature is not None else 0.3
 
     # Load vector store — may not exist if all documents were deleted
     try:
@@ -59,11 +77,43 @@ def ask_question(
 
     # Retriever
     retriever = vectorstore.as_retriever(
-        search_kwargs={"k": 3}
+        search_kwargs={"k": 5}
     )
 
+    # Fetch previous chat history for session_id
+    history_messages = []
+    if session_id:
+        history_records = (
+            db.query(ChatHistory)
+            .filter(ChatHistory.chatbot_id == chatbot_id, ChatHistory.session_id == session_id)
+            .order_by(ChatHistory.created_at.asc())
+            .all()
+        )
+        for record in history_records:
+            history_messages.append(("human", record.user_query))
+            history_messages.append(("ai", record.ai_response))
+
+    # Reformulate question if chat history is present
+    standalone_question = question
+    llm = get_llm(temperature=active_temp)
+    if history_messages:
+        try:
+            condense_prompt = ChatPromptTemplate.from_messages([
+                ("system", CONDENSE_QUESTION_SYSTEM_PROMPT),
+                MessagesPlaceholder(variable_name="chat_history"),
+                ("human", "{question}"),
+            ])
+            condense_chain = condense_prompt | llm | StrOutputParser()
+            standalone_question = condense_chain.invoke({
+                "chat_history": history_messages,
+                "question": question
+            })
+            print(f"Condensed question: {standalone_question}")
+        except Exception as e:
+            print(f"Failed to condense question: {e}")
+
     # Retrieve relevant documents
-    docs = retriever.invoke(question)
+    docs = retriever.invoke(standalone_question)
 
     # Build context
     context = "\n\n".join(
@@ -72,16 +122,19 @@ def ask_question(
 
     # Create prompt template and chain
     prompt_template = ChatPromptTemplate.from_messages([
-        ("system", SYSTEM_PROMPT),
+        ("system", active_prompt),
+        ("system", RULES),
+        MessagesPlaceholder(variable_name="chat_history"),
         ("human", "Knowledge base content:\n{context}\n\nUser question: {question}"),
     ])
-
-    # Load LLM
-    llm = get_llm()
     chain = prompt_template | llm
 
     # Generate answer
-    response = chain.invoke({"context": context, "question": question})
+    response = chain.invoke({
+        "context": context,
+        "chat_history": history_messages,
+        "question": question
+    })
     print("llm call")
 
     # Only persist to DB for real end-user conversations
@@ -116,3 +169,137 @@ def ask_question(
             for doc in docs
         ]
     }
+
+
+async def stream_ask_question(
+    question: str,
+    chatbot_id: int,
+    db: Session,
+    session_id: str | None = None,
+    store: bool = True,
+    system_prompt: str | None = None,
+    temperature: float | None = None
+):
+    """
+    Asynchronous streaming RAG generator.
+    Yields chunks in SSE format:
+      data: {"t": "token"}
+    And a final metadata payload:
+      data: {"status": "done", "answer": "full_response", "sources_used": N, "sources": [...]}
+    """
+    # Fetch chatbot customization settings
+    chatbot = db.query(Chatbot).filter(Chatbot.id == chatbot_id).first()
+    
+    active_prompt = system_prompt
+    if active_prompt is None:
+        active_prompt = chatbot.system_prompt if chatbot and chatbot.system_prompt else SYSTEM_PROMPT
+        
+    active_temp = temperature
+    if active_temp is None:
+        active_temp = chatbot.temperature if chatbot and chatbot.temperature is not None else 0.3
+
+    # Load vector store — may not exist if all documents were deleted
+    try:
+        vectorstore = load_vector_store(chatbot_id)
+    except Exception:
+        err_msg = "No documents have been uploaded to this chatbot yet. Please upload the documents in the Knowledge Base first."
+        yield f"data: {json.dumps({'t': err_msg})}\n\n"
+        yield f"data: {json.dumps({'status': 'done', 'answer': err_msg, 'sources_used': 0, 'sources': []})}\n\n"
+        return
+
+    # Retriever
+    retriever = vectorstore.as_retriever(
+        search_kwargs={"k": 3}
+    )
+
+    # Fetch previous chat history for session_id
+    history_messages = []
+    if session_id:
+        history_records = (
+            db.query(ChatHistory)
+            .filter(ChatHistory.chatbot_id == chatbot_id, ChatHistory.session_id == session_id)
+            .order_by(ChatHistory.created_at.asc())
+            .all()
+        )
+        for record in history_records:
+            history_messages.append(("human", record.user_query))
+            history_messages.append(("ai", record.ai_response))
+
+    # Reformulate question if chat history is present
+    standalone_question = question
+    llm = get_llm(temperature=active_temp)
+    if history_messages:
+        try:
+            condense_prompt = ChatPromptTemplate.from_messages([
+                ("system", CONDENSE_QUESTION_SYSTEM_PROMPT),
+                ("system", RULES),
+                MessagesPlaceholder(variable_name="chat_history"),
+                ("human", "{question}"),
+            ])
+            condense_chain = condense_prompt | llm | StrOutputParser()
+            standalone_question = condense_chain.invoke({
+                "chat_history": history_messages,
+                "question": question
+            })
+        except Exception as e:
+            print(f"Failed to condense query in stream: {e}")
+
+    # Retrieve relevant documents
+    docs = retriever.invoke(standalone_question)
+
+    # Build context
+    context = "\n\n".join(
+        [doc.page_content for doc in docs]
+    )
+
+    # Create prompt template and chain
+    prompt_template = ChatPromptTemplate.from_messages([
+        ("system", active_prompt),
+        ("system", RULES),
+        MessagesPlaceholder(variable_name="chat_history"),
+        ("human", "Knowledge base content:\n{context}\n\nUser question: {question}"),
+    ])
+    chain = prompt_template | llm
+
+    # Stream the tokens asynchronously
+    full_response = ""
+    async for chunk in chain.astream({
+        "context": context,
+        "chat_history": history_messages,
+        "question": question
+    }):
+        content = chunk.content
+        full_response += content
+        yield f"data: {json.dumps({'t': content})}\n\n"
+
+    # Only persist to DB for real end-user conversations
+    if store:
+        resolved = not any(signal in full_response.lower() for signal in UNRESOLVED_SIGNALS)
+        analytics = ChatAnalytics(
+            chatbot_id=chatbot_id,
+            user_query_summary=question[:120],
+            bot_response_summary=full_response[:250],
+            resolved=resolved
+        )
+
+        chat = ChatHistory(
+            chatbot_id=chatbot_id,
+            user_query=question,
+            ai_response=full_response,
+            session_id=session_id
+        )
+
+        db.add(analytics)
+        db.add(chat)
+        db.commit()
+
+    # Yield the final payload with metadata
+    sources = [{"content": doc.page_content[:300]} for doc in docs]
+    final_payload = {
+        "status": "done",
+        "answer": full_response,
+        "sources_used": len(docs),
+        "sources": sources
+    }
+    yield f"data: {json.dumps(final_payload)}\n\n"
+
