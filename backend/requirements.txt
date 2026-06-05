@@ -6,6 +6,7 @@ pyjwt
 passlib[bcrypt]
 python-multipart
 pydantic
+pydantic[email]
 langchain
 langchain-community
 langchain-text-splitters
