@@ -13,7 +13,11 @@ app = FastAPI(title="AI Chatbot Saas")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Development: allow all origins. Restrict in production.
+        allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "https://ask-it-ai.netlify.app",
+    ],  # Development: allow all origins. Restrict in production.
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
