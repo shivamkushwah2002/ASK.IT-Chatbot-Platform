@@ -18,9 +18,8 @@ def get_chatbot(
     user=Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Return the authenticated user's chatbot, or null if none exists."""
-    chatbot = db.query(Chatbot).filter(Chatbot.user_id == user.id).first()
-    return chatbot
+    """Return all chatbots owned by the authenticated user."""
+    return db.query(Chatbot).filter(Chatbot.user_id == user.id).order_by(Chatbot.created_at.desc()).all()
 
 
 @router.post("/")
@@ -29,19 +28,7 @@ def create_chatbot(
     user=Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Create a chatbot for the user. Enforces limit of only one chatbot."""
-    existing = (
-        db.query(Chatbot)
-        .filter(Chatbot.user_id == user.id)
-        .first()
-    )
-
-    if existing:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="currently user can create only one chatbot"
-        )
-
+    """Create a chatbot for the authenticated user."""
     chatbot = Chatbot(
         user_id=user.id,
         name=payload.name,
@@ -136,7 +123,9 @@ def delete_chatbot(
     db.commit()
 
     # 3. Wipe the FAISS vector store directory
-    save_path = f"vectorstores/chatbot_{chatbot_id}"
+    from app.core.config import VECTORSTORES_DIR
+
+    save_path = str(VECTORSTORES_DIR / f"chatbot_{chatbot_id}")
     if os.path.exists(save_path):
         try:
             shutil.rmtree(save_path)

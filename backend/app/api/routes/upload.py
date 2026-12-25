@@ -1,6 +1,8 @@
 """PDF upload and document management routes."""
 import os
 import shutil
+import time
+from pathlib import Path
 
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, status
 from fastapi.responses import FileResponse
@@ -16,6 +18,7 @@ from app.utils.text_splitter import split_documents
 
 from app.services.vector_store_service import create_vector_store, rebuild_vector_store
 from app.schemas.document import DocumentUpdate
+from app.core.config import UPLOADS_DIR
 
 router = APIRouter()
 
@@ -64,10 +67,10 @@ async def upload_pdf(
     if not chatbot:
         return {"error": "Chatbot not found"}
 
-    # Create uploads directory
-    os.makedirs("uploads", exist_ok=True)
-
-    file_path = f"uploads/{file.filename}"
+    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+    safe_name = Path(file.filename or "upload").name
+    unique_name = f"bot{chatbot.id}_{int(time.time())}_{safe_name}"
+    file_path = str(UPLOADS_DIR / unique_name)
 
     # Save uploaded file and capture its size
     with open(file_path, "wb") as buffer:
@@ -116,7 +119,6 @@ async def upload_pdf(
 from pydantic import BaseModel
 from bs4 import BeautifulSoup
 import requests
-import time
 
 class UrlScrapeRequest(BaseModel):
     chatbot_id: int
@@ -190,10 +192,10 @@ async def scrape_url(
         )
 
     # 3. Save as a local text file
-    os.makedirs("uploads", exist_ok=True)
+    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
     safe_url_name = "".join(c for c in url if c.isalnum() or c in (".", "-", "_"))[:50]
     filename = f"web_scrape_{int(time.time())}_{safe_url_name}.txt"
-    filepath = f"uploads/{filename}"
+    filepath = str(UPLOADS_DIR / filename)
     
     with open(filepath, "w", encoding="utf-8") as f:
         f.write(final_text)

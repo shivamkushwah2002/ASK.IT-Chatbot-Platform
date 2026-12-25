@@ -8,6 +8,7 @@ bcrypt==4.0.1
 python-multipart
 pydantic
 pydantic[email]
+pydantic-settings
 langchain
 langchain-ollama
 langchain-google-genai
@@ -22,3 +23,6 @@ beautifulsoup4
 docx2txt
 requests
 alembic
+streamlit
+plotly
+pandas

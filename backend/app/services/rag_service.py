@@ -303,3 +303,107 @@ async def stream_ask_question(
     }
     yield f"data: {json.dumps(final_payload)}\n\n"
 
+
+def stream_answer_chunks(
+    question: str,
+    chatbot_id: int,
+    db: Session,
+    history_messages: list[tuple[str, str]] | None = None,
+    session_id: str | None = None,
+    store: bool = False,
+    system_prompt: str | None = None,
+    temperature: float | None = None,
+):
+    """
+    Synchronous streaming RAG generator for Streamlit's st.write_stream().
+    Yields plain text chunks directly and optionally persists ChatHistory/ChatAnalytics.
+    """
+    chatbot = db.query(Chatbot).filter(Chatbot.id == chatbot_id).first()
+
+    active_prompt = (
+        system_prompt
+        if system_prompt is not None
+        else (chatbot.system_prompt if chatbot and chatbot.system_prompt else SYSTEM_PROMPT)
+    )
+    active_temp = (
+        temperature
+        if temperature is not None
+        else (chatbot.temperature if chatbot and chatbot.temperature is not None else 0.3)
+    )
+
+    try:
+        vectorstore = load_vector_store(chatbot_id)
+    except Exception:
+        yield "No documents have been uploaded to this chatbot yet. Please upload documents in the Knowledge Base first."
+        return
+
+    retriever = vectorstore.as_retriever(search_kwargs={"k": 4})
+
+    msgs = list(history_messages or [])
+    if not msgs and session_id:
+        history_records = (
+            db.query(ChatHistory)
+            .filter(ChatHistory.chatbot_id == chatbot_id, ChatHistory.session_id == session_id)
+            .order_by(ChatHistory.created_at.asc())
+            .all()
+        )
+        for record in history_records:
+            msgs.append(("human", record.user_query))
+            msgs.append(("ai", record.ai_response))
+
+    llm = get_llm(temperature=active_temp)
+    standalone_question = question
+    if msgs:
+        try:
+            condense_prompt = ChatPromptTemplate.from_messages([
+                ("system", CONDENSE_QUESTION_SYSTEM_PROMPT),
+                MessagesPlaceholder(variable_name="chat_history"),
+                ("human", "{question}"),
+            ])
+            condense_chain = condense_prompt | llm | StrOutputParser()
+            standalone_question = condense_chain.invoke({
+                "chat_history": msgs,
+                "question": question,
+            })
+        except Exception as e:
+            print(f"Failed to condense query in stream_answer_chunks: {e}")
+
+    docs = retriever.invoke(standalone_question)
+    context = "\n\n".join([doc.page_content for doc in docs])
+
+    prompt_template = ChatPromptTemplate.from_messages([
+        ("system", active_prompt),
+        ("system", RULES),
+        MessagesPlaceholder(variable_name="chat_history"),
+        ("human", "Knowledge base content:\n{context}\n\nUser question: {question}"),
+    ])
+    chain = prompt_template | llm
+
+    full_response = ""
+    for chunk in chain.stream({
+        "context": context,
+        "chat_history": msgs,
+        "question": question,
+    }):
+        content = chunk.content or ""
+        if content:
+            full_response += content
+            yield content
+
+    if store:
+        resolved = not any(signal in full_response.lower() for signal in UNRESOLVED_SIGNALS)
+        db.add(ChatAnalytics(
+            chatbot_id=chatbot_id,
+            user_query_summary=question[:120],
+            bot_response_summary=full_response[:250],
+            resolved=resolved,
+        ))
+        db.add(ChatHistory(
+            chatbot_id=chatbot_id,
+            user_query=question,
+            ai_response=full_response,
+            session_id=session_id,
+        ))
+        db.commit()
+
+

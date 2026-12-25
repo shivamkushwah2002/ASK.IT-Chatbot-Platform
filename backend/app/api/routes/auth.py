@@ -7,10 +7,16 @@ from app.db.session import get_db
 from app.db.models.user import User
 from app.schemas.user import UserCreate, UserLogin, Token
 from app.core.security import hash_password, verify_password, create_access_token
+from app.api.deps import get_current_user
 
 from fastapi.security import OAuth2PasswordRequestForm
 
 router = APIRouter()
+
+
+@router.get("/me")
+def get_me(user=Depends(get_current_user)):
+    return {"id": user.id, "email": user.email}
 
 @router.post("/signup", response_model=Token)
 def signup(user: UserCreate, db: Session = Depends(get_db)):
